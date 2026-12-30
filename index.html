@@ -202,6 +202,9 @@
 
   .psrc{margin-top:16px;} .psrc .prow .ipic{margin-right:4px;}
   @media (max-width:560px){[data-pitch] .bar{display:none;} [data-pitch] :is(td,th){padding-left:5px;padding-right:5px;} [data-pitch] .barcell{min-width:0;width:auto;}}
+
+  .boxbtn{grid-auto-flow:column;gap:6px;padding:4px 10px !important;font-size:13.5px;color:var(--ink);} .modal .lchip.boxbtn{gap:6px;} .boxbtn.on{border-color:var(--act) !important;}
+  .boxin{margin:10px 0 4px;padding:10px 12px 12px;border:2px solid var(--act);border-radius:12px;} .boxin h3{margin:0 0 8px !important;} .boxin .pickgrp{margin-top:0;}
 </style>
 </head>
 <body>
@@ -277,7 +280,7 @@ function viewLog(){
       <div><label class="f">誰掉的</label><select id="dChar">${opts(actChars())}</select></div>
       <div style="flex:0 0 auto"><label class="f">&nbsp;</label><button class="btn" id="addDrop">登記掉寶</button></div></div><div id="logPick"></div>`;
   const recent=[...data.drops].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)).slice(0,40);
-  let rows=recent.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${picName(d)}</td><td>${esc(d.boss||"—")}</td><td>${esc(charName(d.characterId))}</td><td class="num gold">${fmt(valueOf(d))}</td><td class="num"><button class="icon" data-del="${d.id}">×</button></td></tr>`).join("");
+  let rows=recent.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${picName(d)}</td><td>${bossCell(d)}</td><td>${esc(charName(d.characterId))}</td><td class="num gold">${fmt(valueOf(d))}</td><td class="num"><button class="icon" data-del="${d.id}">×</button></td></tr>`).join("");
   if(!recent.length)rows=`<tr><td colspan="7" class="empty">還沒有紀錄。</td></tr>`;
   return `<section class="panel"><h2>登記一筆掉寶</h2><p class="hint">選日期和誰掉的，點掉落物的圖片，再按「登記掉寶」。</p>${form}</section>
     <section class="panel"><h2>最近紀錄</h2><p class="hint">最新 40 筆，完整統計看「統計報表」。</p>
@@ -380,7 +383,7 @@ function viewBackup(){
 
 function bind(){
   bindBoss();
-  const ad=$("#addDrop");if(ad)ad.onclick=()=>{const date=$("#dDate").value||today(),bv=$("#dBoss").value,itemId=logItem?ensureItem(logItem).id:"",characterId=$("#dChar").value;if(!itemId||!characterId){toast("請先選物品和角色",true);return;}{const r={id:uid(),itemId,characterId,date};if(bv){[r.bk,r.bh]=bv.split("|");r.boss=bossLabel({k:r.bk,h:r.bh});}data.drops.push(r);}save();render();toast("已登記 ✔");};
+  const ad=$("#addDrop");if(ad)ad.onclick=()=>{const date=$("#dDate").value||today(),bv=$("#dBoss").value,itemId=logItem?ensureItem(logItem).id:"",characterId=$("#dChar").value;if(!itemId||!characterId){toast("請先選物品和角色",true);return;}{const r={id:uid(),itemId,characterId,date};if(bv){[r.bk,r.bh]=bv.split("|");r.boss=bossLabel({k:r.bk,h:r.bh});}const sr=logSrc();if(sr)r.src=sr;logOpen=false;data.drops.push(r);}save();render();toast("已登記 ✔");};
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{data.drops=data.drops.filter(d=>d.id!==b.dataset.del);save();render();toast("已刪除一筆");});
   document.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>{statsSub=b.dataset.sub;render();});
   const dc=$("#detailChar");if(dc)dc.onchange=()=>{statsChar=dc.value;render();};
@@ -621,6 +624,13 @@ function lootGroups(k,h){
     else add(0,n,n);});
   return g.filter(x=>x[1].length);
 }
+/* 漆黑飾品箱在畫面上是一個可以點開的箱子，點開才選開到什麼；從箱子選的記 src:"box" */
+const isPitch=n=>BOX_ITEMS.some(x=>normItem(x)===normItem(n));
+const pitchList=()=>BOX_ITEMS.map(n=>shown().find(i=>normItem(i.name)===normItem(n))).filter(Boolean).map(i=>({name:i.name,id:i.id}));
+function splitBox(gs){const b=gs.find(g=>g[0]==="漆黑飾品箱開出"),rest=gs.filter(g=>g!==b);if(b&&!(rest[0]&&rest[0][0]==="直接掉落"))rest.unshift(["直接掉落",[]]);return{rest,box:b?b[1]:[]};}
+const boxFace=open=>`<span class="ipic"><img src="${ICONS["混沌的漆黑飾品箱"]}" alt=""></span><span>漆黑箱 ${open?"▴":"▾"}</span>`;
+const srcNote=d=>isPitch(itemName(d.itemId))&&fromBox(d)?"漆黑箱開出":"";
+const bossCell=d=>esc(d.boss||(srcNote(d)?"":"—"))+(srcNote(d)?`${d.boss?" · ":""}漆黑箱`:"");
 /* 掉寶紀錄 -> 屬於哪個通關格。be=格子ID；早一版只有王名，歸到第一隻同名的 */
 const sameBoss=(d,e)=>d.boss===bossLabel(e);
 function dropsOf(cid,e,es){return data.drops.filter(d=>d.characterId===cid&&inWeek(d.date,viewWeek)&&(d.be&&es.some(x=>x.id===d.be)?d.be===e.id:d.boss&&es.find(x=>sameBoss(d,x))===e));}
@@ -670,15 +680,16 @@ function mLoot(){
   const cnt={},num={};es.forEach(x=>{const l=bossLabel(x);cnt[l]=(cnt[l]||0)+1;num[x.id]=cnt[l];});
   const btn=(x,c)=>`<button class="lchip ${c}${x.id?"":" new"}" data-loot="${esc(x.name)}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${itemPic(x.name,cur?{k:cur.k,h:cur.h}:{})}${x.id?"":`<em>新</em>`}</button>`;
   /* 已打完就用該次紀錄的王/難度 */
-  const l=e&&logFor(e),cur=l||e,groups=e?lootGroups(cur.k,cur.h):[],names=new Set(groups.flatMap(g=>g[1].map(x=>x.name)));
+  const l=e&&logFor(e),cur=l||e,groups=e?lootGroups(cur.k,cur.h):[],names=new Set(groups.flatMap(g=>g[1].map(x=>x.name))),{rest,box}=e?splitBox(groups):{rest:[["直接掉落",[]]],box:pitchList()};
+  const boxUI=box.length?`<button class="lchip boxbtn${modal.box?" on":""}" data-box="1" aria-expanded="${!!modal.box}">${boxFace(modal.box)}</button>`:"",boxIn=box.length&&modal.box?`<div class="boxin"><h3>漆黑箱開到哪個？</h3><div class="lchips">${box.map(x=>btn(x,"hot").replace("data-loot=","data-frombox=\"1\" data-loot=")).join("")}</div></div>`:"";
   const list=e?dropsOf(cid,e,es):data.drops.filter(d=>d.characterId===cid&&inWeek(d.date,viewWeek));
   const other=shown().filter(i=>!names.has(i.name));
   return ["噴寶 · "+charName(cid),`${es.length?`<div class="bpick">${es.map(x=>{const n=dropsOf(cid,x,es).length,y=logFor(x)||x;return `<button class="dpic d-${y.h}${x===e?" on":""}${logFor(x)?"":" todo"}" data-pick="${x.id}" title="${esc(bossLabel(y))}" aria-label="${esc(bossLabel(y))}">${pic(y.k,y.h)}${n?`<b>${n}</b>`:""}</button>`;}).join("")}</div>`:""}
     ${e?`<h3 style="font-size:16px">${esc(bossLabel(cur))}${cnt[bossLabel(e)]>1?` #${num[e.id]}`:""} <small style="color:var(--ink-dim);font-weight:400">${l?"已打完，有噴什麼點一下":"還沒打"}</small></h3>`:`<p class="hint">這隻角色還沒設定王，登記的會算「沒指定王」。</p>`}
-    ${groups.map(g=>`<h3>${g[0]}</h3><div class="lchips">${g[1].map(x=>btn(x,"hot")).join("")}</div>`).join("")||(e?`<p class="hint">資料裡沒有這隻王的特別掉落，用下面的「其他物品」。</p>`:"")}
+    ${rest.filter(g=>g[1].length||(g[0]==="直接掉落"&&boxUI)).map(g=>`<h3>${e?g[0]:"漆黑飾品箱"}</h3><div class="lchips">${g[1].map(x=>btn(x,"hot")).join("")}${g[0]==="直接掉落"?boxUI:""}</div>${g[0]==="直接掉落"?boxIn:""}`).join("")||(e?`<p class="hint">資料裡沒有這隻王的特別掉落，用下面的「其他物品」。</p>`:"")}
     ${e?`<button class="sbtn" style="margin-top:14px" data-more="1">${modal.more?"收起其他物品":"不在上面？選其他物品"}</button>`:""}
     ${modal.more||!e?`<div class="lchips" style="margin-top:10px">${other.map(i=>btn({name:i.name,id:i.id},"")).join("")}</div>`:""}
-    <h3>${e?"這隻王":"這週"}已登記（${list.length}）</h3>${list.map(d=>`<div class="prow">${dropPic(d)}<span class="g">${esc(itemName(d.itemId))}<br><small style="color:var(--ink-dim)">${d.date}</small></span><span class="gold">${fmt(valueOf(d))}</span><button class="icon" data-unloot="${d.id}" aria-label="刪除">×</button></div>`).join("")||`<p class="hint">還沒有。沒噴寶直接按「完成」。</p>`}
+    <h3>${e?"這隻王":"這週"}已登記（${list.length}）</h3>${list.map(d=>`<div class="prow">${dropPic(d)}<span class="g">${esc(itemName(d.itemId))}<br><small style="color:var(--ink-dim)">${d.date}${srcNote(d)?"　"+srcNote(d):""}</small></span><span class="gold">${fmt(valueOf(d))}</span><button class="icon" data-unloot="${d.id}" aria-label="刪除">×</button></div>`).join("")||`<p class="hint">還沒有。沒噴寶直接按「完成」。</p>`}
     <div class="prow" style="border:0"><span class="g" style="color:var(--ink-dim)">日期</span><input type="date" id="mDate" style="width:auto" value="${modal.date}" min="${viewWeek}" max="${addDays(viewWeek,6)}"></div>
     ${groups.some(g=>g[1].some(x=>!x.id))?`<p class="hint">標「新」的是物品清單還沒有的，點了會自動加入，價錢再到「物品價錢」填。</p>`:""}`];
 }
@@ -703,14 +714,19 @@ function subBossTotal(){
     ${none.length?`<p class="hint" style="margin-top:12px">另外有 ${none.length} 筆掉寶沒有記是哪隻王（多半是以前的紀錄），沒算在這張表。</p>`:""}</section>`;
 }
 /* 登記掉寶：用圖片選；選了王就先列那隻王的 */
-let logItem="",logBoss="";
+let logItem="",logBoss="",logBox=false,logOpen=false;   // logBox：現在選的是從漆黑箱開出來的
+const logSrc=()=>!logItem||!isPitch(logItem)?"":logBox?"box":logBoss?"":"boss";
 function logPicker(v){
-  const[k,h]=v?v.split("|"):[],g=v?lootGroups(k,h):[],names=new Set(g.flatMap(x=>x[1].map(y=>y.name)));
-  const gs=[...g,[v?"其他物品":"",shown().filter(i=>!names.has(i.name))]].filter(x=>x[1].length),all=gs.flatMap(x=>x[1].map(y=>y.name));
-  if(!all.includes(logItem))logItem="";
-  return `<div class="pickhead">掉了什麼：${logItem?`<b>${esc(logItem)}</b>`:`<span style="color:var(--ink-dim)">點圖片選一個</span>`}</div>`+gs.map(x=>`${x[0]?`<div class="pickgrp">${x[0]}</div>`:""}<div class="picks">${x[1].map(y=>`<button type="button" class="pk" data-li="${esc(y.name)}" aria-pressed="${y.name===logItem}" aria-label="${esc(y.name)}" title="${esc(y.name)}">${itemPic(y.name,{k,h})}</button>`).join("")}</div>`).join("");
+  const[k,h]=v?v.split("|"):[],{rest,box}=v?splitBox(lootGroups(k,h)):{rest:[],box:pitchList()},names=new Set([...rest,...(v?[["",box]]:[])].flatMap(x=>x[1].map(y=>y.name)));
+  const gs=[...rest,[v?"其他物品":"",shown().filter(i=>!names.has(i.name))]].filter(x=>x[1].length||x[0]==="直接掉落"),all=gs.flatMap(x=>x[1].map(y=>y.name));
+  if(!(logBox?box.map(x=>x.name):all).includes(logItem)){logItem="";logBox=false;}
+  const pk=(y,b)=>`<button type="button" class="pk" data-li="${esc(y.name)}"${b?' data-lb="1"':""} aria-pressed="${y.name===logItem&&logBox===b}" aria-label="${esc(y.name)}" title="${esc(y.name)}">${itemPic(y.name,{k,h})}</button>`;
+  const bb=box.length?`<button type="button" class="pk boxbtn${logOpen?" on":""}" data-lbox="1" aria-pressed="${logBox}" aria-expanded="${logOpen}">${boxFace(logOpen)}</button>`:"",bi=box.length&&logOpen?`<div class="boxin"><div class="pickgrp">漆黑箱開到哪個？</div><div class="picks">${box.map(y=>pk(y,true)).join("")}</div></div>`:"";
+  return `<div class="pickhead">掉了什麼：${logItem?`<b>${logBox?"漆黑箱開出 ":""}${esc(logItem)}</b>`:`<span style="color:var(--ink-dim)">點圖片選一個</span>`}</div>`+(v?"":`<div class="picks">${bb}</div>${bi}`)+gs.map((x,n)=>`${x[0]?`<div class="pickgrp">${x[0]}</div>`:""}<div class="picks">${x[1].map(y=>pk(y,false)).join("")}${v&&!n?bb:""}</div>${v&&!n?bi:""}`).join("");
 }
-function drawPicker(){const el=$("#logPick");if(!el)return;el.innerHTML=logPicker($("#dBoss").value);el.querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>{logItem=b.dataset.li;drawPicker();const n=[...el.querySelectorAll("[data-li]")].find(x=>x.dataset.li===logItem);if(n)n.focus();});}
+function drawPicker(){const el=$("#logPick");if(!el)return;el.innerHTML=logPicker($("#dBoss").value);
+  el.querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>{logItem=b.dataset.li;logBox=!!b.dataset.lb;drawPicker();const n=el.querySelector('[data-li][aria-pressed=true]');if(n)n.focus({preventScroll:true});});
+  const bx=el.querySelector("[data-lbox]");if(bx)bx.onclick=()=>{logOpen=!logOpen;drawPicker();const n=el.querySelector("[data-lbox]");if(n)n.focus({preventScroll:true});};}
 const logBossOpts=()=>`<option value="">不指定</option>`+BOSSES.filter(b=>!b.x).map(b=>`<optgroup label="${esc(b.n)}">${b.d.map(d=>`<option value="${b.k}|${d.h}">${d.h}${esc(b.n)}</option>`).join("")}</optgroup>`).join("");
 function mHistory(){
   const cur=weekStart(today()),w={};[...data.bossLog,...data.drops].forEach(x=>{w[weekStart(x.date)]=1;});w[cur]=1;
@@ -755,7 +771,7 @@ function bindBoss(){
   document.querySelectorAll("[data-rs]").forEach(b=>b.onclick=()=>{const k=b.dataset.rs;if(rowSort===k)rowDesc=!rowDesc;else{rowSort=k;rowDesc=k==="date"||k==="val";}render();const n=document.querySelector(`[data-rs="${k}"]`);if(n)n.focus({preventScroll:true});});
   document.querySelectorAll("[data-dc]").forEach(b=>b.onclick=()=>{dropChar=b.dataset.dc;render();});
   const sc=$("#bossStatChar");if(sc)sc.onchange=()=>{bossStatChar=sc.value;render();};
-  const lb=$("#dBoss");if(lb){lb.value=logBoss;lb.onchange=()=>{logBoss=lb.value;drawPicker();};drawPicker();}
+  const lb=$("#dBoss");if(lb){lb.value=logBoss;lb.onchange=()=>{logBoss=lb.value;logOpen=false;drawPicker();};drawPicker();}
   document.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{const i=b.dataset.tog.indexOf(":");toggleBoss(b.dataset.tog.slice(0,i),b.dataset.tog.slice(i+1));});
   document.querySelectorAll("[data-wk]").forEach(b=>b.onclick=()=>{const n=Number(b.dataset.wk),cur=weekStart(today());viewWeek=n?addDays(viewWeek,n):cur;if(viewWeek>cur)viewWeek=cur;render();});
   document.querySelectorAll("[data-bact]").forEach(b=>b.onclick=()=>{const a=b.dataset.bact,c=b.dataset.c;
@@ -772,9 +788,10 @@ document.addEventListener("click",ev=>{
   if(v=q("data-addplan")){const[k,h]=v.split("|");const p=data.bossPlan[modal.c]=data.bossPlan[modal.c]||[],old=isM({k,h})&&p.find(e=>e.k===k);
     if(old){if(old.h===h){toast("不用加兩次，打完第 1 次就會出現第 2 次");return;}data.bossPlan[modal.c]=p.filter(e=>e.k!==k||e===old);old.h=h;}else p.push({id:uid(),k,h,party:1});}
   else if(v=q("data-unplan"))data.bossPlan[modal.c]=data.bossPlan[modal.c].filter(e=>e.id!==v);
-  else if(v=q("data-loot")){const it=ensureItem(v);
-    const e=entriesFor(modal.c).find(x=>x.id===modal.boss),r={id:uid(),itemId:it.id,characterId:modal.c,date:modal.date};if(e){const x=logFor(e)||e;r.boss=bossLabel(x);r.bk=x.k;r.bh=x.h;r.be=e.id;}data.drops.push(r);toast("已登記 "+v+" ✔");}
-  else if(v=q("data-pick")){modal.boss=v;drawModal();return;}
+  else if(q("data-box")){modal.box=!modal.box;drawModal();const n=document.querySelector("#modal [data-box]");if(n)n.focus({preventScroll:true});return;}
+  else if(v=q("data-loot")){const it=ensureItem(v),viaBox=!!q("data-frombox");
+    const e=entriesFor(modal.c).find(x=>x.id===modal.boss),r={id:uid(),itemId:it.id,characterId:modal.c,date:modal.date};if(e){const x=logFor(e)||e;r.boss=bossLabel(x);r.bk=x.k;r.bh=x.h;r.be=e.id;}if(viaBox)r.src="box";else if(!e&&isPitch(v))r.src="boss";modal.box=false;data.drops.push(r);toast("已登記 "+v+" ✔");}
+  else if(v=q("data-pick")){modal.boss=v;modal.box=false;drawModal();return;}
   else if(q("data-delchar")){if(!dropChara(modal.c))return;closeModal();save();render();toast("已刪除角色，紀錄都還在");return;}
   else if(q("data-more")){modal.more=!modal.more;drawModal();return;}
   else if(v=q("data-unloot"))data.drops=data.drops.filter(d=>d.id!==v);
