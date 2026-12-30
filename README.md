@@ -19,6 +19,5 @@
 
 ## 素材來源
 
-- 大部分掉落物圖示與掉落清單整理自 [Hiteku BOSS 篩選器](https://hiteku.github.io/msBoss/)
 - 遊戲圖片與名稱的權利屬於原遊戲公司。這是玩家自製的非官方工具，與遊戲公司無關
 - 字體：[Chiron GoRound TC（昭源環方）](https://github.com/chiron-fonts/chiron-go-round-tc)，SIL Open Font License 1.1，內嵌常用字子集
