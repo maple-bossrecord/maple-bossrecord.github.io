@@ -199,6 +199,9 @@
   .hidc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;font-size:13.5px;color:var(--ink-dim);} .hidc .sbtn{padding:5px 11px;font-size:13.5px;}
   .sortbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;} .sortbar button{background:var(--panel2);color:var(--ink);border:1px solid transparent;border-radius:8px;padding:6px 12px;font-size:13.5px;cursor:pointer;} .sortbar button[aria-pressed=true]{background:var(--gold-soft);border-color:var(--gold-deep);font-weight:700;} .sortbar span,.thb span{margin-left:4px;}
   .thb{background:none;border:0;padding:4px 0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;} .thb:hover{color:var(--gold);} :is(.sortbar button,.thb):focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px;} th:is([aria-sort=descending],[aria-sort=ascending]){color:var(--ink);}
+
+  .psrc{margin-top:16px;} .psrc .prow .ipic{margin-right:4px;}
+  @media (max-width:560px){[data-pitch] .bar{display:none;} [data-pitch] :is(td,th){padding-left:5px;padding-right:5px;} [data-pitch] .barcell{min-width:0;width:auto;}}
 </style>
 </head>
 <body>
@@ -285,9 +288,9 @@ function itemCount(id){return yDrops().filter(d=>d.itemId===id).length;}
 function viewStats(){
   if(!yDrops().length&&!yLogs().length)return `<section class="panel"><h2>統計報表</h2><div class="empty">${yLabel()}還沒有紀錄。${selYear&&data.drops.length?"要看以前的，從右上角切換年度。":""}</div></section>`;
   const hero=`<div class="hero"><div class="lbl">${yLabel()}掉寶總價值</div><div class="big">${fmt(grandTotal())}</div><div class="cnt">${yDrops().length} 筆紀錄</div></div>`;
-  const subs=[["drops","掉寶統計"],["box","漆黑飾品箱"],["char","角色統計"],["most","誰開最多"],["boss","依王累計"],["week","依週次"],["detail","個人明細"]];
+  const subs=[["drops","掉寶統計"],["box","漆黑飾品"],["char","角色統計"],["most","誰開最多"],["boss","依王累計"],["week","依週次"],["detail","個人明細"]];
   const nav=`<div class="subtabs">`+subs.map(([k,l])=>`<button class="subtab${statsSub===k?' active':''}" data-sub="${k}">${l}</button>`).join("")+`</div>`;
-  const body={drops:subDrops,box:subBox,char:subChar,most:subMost,week:subWeek,boss:subBossTotal,detail:subDetail}[statsSub]();
+  const body={drops:subDrops,box:subPitch,char:subChar,most:subMost,week:subWeek,boss:subBossTotal,detail:subDetail}[statsSub]();
   return hero+nav+body;
 }
 function subDrops(){
@@ -295,31 +298,6 @@ function subDrops(){
       return `<tr data-dop="${x.i.id}"><td class="rank">${n+1}</td><td><button class="dop" aria-expanded="${dropOpen===x.i.id}">${picName({itemId:x.i.id})}</button></td><td class="num"><span class="badge g">${x.c}</span></td><td class="num">${fmt(priceAt(x.i.id,today()))}</td><td class="num gold">${fmt(sub)}</td></tr>`+(dropOpen===x.i.id?dropDetail(x.i.id):"");}).join("");
   return `<section class="panel"><h2>掉寶統計</h2><p class="hint">點一樣物品，可以看每一筆是哪天、誰掉的。單價顯示今日價；小計依各筆掉寶當日的價錢計算。</p>
     ${sortBar()}<table><thead><tr><th class="rank">#</th><th>物品</th>${dsTh("c","次數")}${dsTh("p","單價(今日)")}${dsTh("sub","小計")}</tr></thead><tbody>${rows}</tbody></table></section>`;
-}
-function subBox(){
-  const boxIds=new Set(BOX_ITEMS.map(itemIdByName).filter(Boolean));
-  const bd=yDrops().filter(d=>boxIds.has(d.itemId)&&d.date>=BOX_ANCHOR&&fromBox(d));
-  const totalN=bd.length, totalV=bd.reduce((s,d)=>s+valueOf(d),0);
-  if(!totalN)return `<section class="panel"><h2>混沌的漆黑飾品箱 · 開箱統計</h2><div class="empty">目前沒有開箱紀錄。</div></section>`;
-  const byItem={};bd.forEach(d=>byItem[d.itemId]=(byItem[d.itemId]||0)+1);
-  const rows=Object.keys(byItem).sort((a,b)=>byItem[b]-byItem[a]).map(id=>{
-    const c=byItem[id],pct=c/totalN*100;
-    const sub=bd.filter(d=>d.itemId===id).reduce((s,d)=>s+valueOf(d),0);
-    return `<tr><td>${picName({itemId:id})}</td><td class="num"><span class="badge g">${c}</span></td>
-      <td class="barcell"><span class="bar"><span style="width:${pct.toFixed(1)}%"></span></span><span class="pct">${pct.toFixed(1)}%</span></td>
-      <td class="num">${fmt(priceAt(id,today()))}</td><td class="num gold">${fmt(sub)}</td></tr>`;}).join("");
-  const byChar={};bd.forEach(d=>byChar[d.characterId]=(byChar[d.characterId]||0)+1);
-  const crows=Object.keys(byChar).sort((a,b)=>byChar[b]-byChar[a]).map(id=>{
-    const c=byChar[id],pct=Math.round(c/totalN*100);
-    return `<tr><td>${esc(charName(id))}</td><td class="num"><span class="badge b">${c}</span></td><td class="num pct">${pct}%</td></tr>`;}).join("");
-  return `<section class="panel"><h2>混沌的漆黑飾品箱 · 開箱統計</h2>
-    <p class="hint">自 ${BOX_ANCHOR.replace(/-/g,"/")} 起，以下飾品皆為開箱開出（有記王的，王直接噴的不算），統計實際開出的分佈與機率。</p>
-    <div class="statgrid"><div class="statbox"><div class="n">${totalN}</div><div class="k">開箱總數</div></div><div class="statbox"><div class="n">${fmt(totalV)}</div><div class="k">開出總價值</div></div></div>
-    <h3 class="section">開出飾品分佈（依次數）</h3>
-    <table><thead><tr><th>飾品</th><th class="num">開出</th><th>機率</th><th class="num">單價(今日)</th><th class="num">小計</th></tr></thead><tbody>${rows}
-      <tr class="sumrow"><td>合計</td><td class="num">${totalN}</td><td></td><td></td><td class="num gold">${fmt(totalV)}</td></tr></tbody></table>
-    <h3 class="section">誰開到最多（依角色）</h3>
-    <table><thead><tr><th>角色</th><th class="num">開到數</th><th class="num">佔比</th></tr></thead><tbody>${crows}</tbody></table></section>`;
 }
 function subChar(){
   const gt=grandTotal()||1;
@@ -647,8 +625,32 @@ function lootGroups(k,h){
 const sameBoss=(d,e)=>d.boss===bossLabel(e);
 function dropsOf(cid,e,es){return data.drops.filter(d=>d.characterId===cid&&inWeek(d.date,viewWeek)&&(d.be&&es.some(x=>x.id===d.be)?d.be===e.id:d.boss&&es.find(x=>sameBoss(d,x))===e));}
 function bossTag(d){if(d.bk)return {k:d.bk,h:d.bh};if(!d.boss)return null;const h=DIFFS.find(x=>d.boss.startsWith(x)),b=h&&BOSSES.find(x=>x.n===d.boss.slice(h.length));return b?{k:b.k,h}:null;}
-/* 直接噴飾品的王(真希拉以下)不算開箱；沒記王的舊紀錄照舊算 */
-const fromBox=d=>{const t=bossTag(d);return !t||diffOf(t.k,t.h).drops.some(x=>/漆黑飾品箱$/.test(x));};
+/* 漆黑飾品的來源：手動指定(d.src)優先 → 有記王就看那隻王有沒有漆黑箱(真希拉以下沒有，是王直接掉)
+   → 沒記王的，箱子推出(BOX_ANCHOR)後算開箱，之前算直接掉 */
+const fromBox=d=>{if(d.src)return d.src==="box";const t=bossTag(d);return t?diffOf(t.k,t.h).drops.some(x=>/漆黑飾品箱$/.test(x)):d.date>=BOX_ANCHOR;};
+const pitchDrops=()=>{const ids=new Set(BOX_ITEMS.map(itemIdByName).filter(Boolean));return yDrops().filter(d=>ids.has(d.itemId));};
+function pitchPanel(title,hint,ds,box){
+  const sum=a=>a.reduce((s,d)=>s+valueOf(d),0),grp=f=>{const m={};ds.forEach(d=>(m[f(d)]=m[f(d)]||[]).push(d));return Object.entries(m).sort((a,b)=>b[1].length-a[1].length);};
+  if(!ds.length)return `<section class="panel" data-pitch="${box?"box":"boss"}"><h2>${title}</h2><p class="hint">${hint}</p><div class="empty">${yLabel()}還沒有紀錄。</div></section>`;
+  const bosses=l=>{const m={};l.forEach(d=>{const n=d.boss||"沒記王";m[n]=(m[n]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([n,c])=>esc(n)+" ×"+c).join("、");};
+  const rows=grp(d=>d.itemId).map(([id,l])=>{const pct=l.length/ds.length*100;return `<tr><td>${picName({itemId:id})}</td><td class="num"><span class="badge g">${l.length}</span></td>${box?`<td class="barcell"><span class="bar"><span style="width:${pct.toFixed(1)}%"></span></span><span class="pct">${pct.toFixed(1)}%</span></td>`:`<td>${bosses(l)}</td>`}<td class="num">${fmt(priceAt(id,today()))}</td><td class="num gold">${fmt(sum(l))}</td></tr>`;}).join("");
+  const who=grp(d=>d.characterId).map(([id,l])=>`<tr><td>${esc(charName(id))}</td><td class="num"><span class="badge b">${l.length}</span></td><td class="num pct">${Math.round(l.length/ds.length*100)}%</td></tr>`).join("");
+  /* 只有沒記王的需要人工判斷；有記王的由王決定 */
+  const loose=ds.filter(d=>!bossTag(d)).sort((a,b)=>b.date.localeCompare(a.date));
+  return `<section class="panel" data-pitch="${box?"box":"boss"}"><h2>${title}</h2><p class="hint">${hint}</p>
+    <div class="statgrid"><div class="statbox"><div class="n">${ds.length}</div><div class="k">${box?"開箱總數":"直接掉落件數"}</div></div><div class="statbox"><div class="n">${fmt(sum(ds))}</div><div class="k">總價值</div></div></div>
+    <h3 class="section">${box?"開出飾品分佈":"掉了什麼"}</h3>
+    <table><thead><tr><th>飾品</th><th class="num">${box?"開出":"件數"}</th><th>${box?"機率":"哪隻王"}</th><th class="num">單價(今日)</th><th class="num">小計</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3 class="section">${box?"誰開到最多":"誰掉最多"}</h3>
+    <table><thead><tr><th>角色</th><th class="num">件數</th><th class="num">佔比</th></tr></thead><tbody>${who}</tbody></table>
+    ${loose.length?`<details class="vr psrc" data-psrc="${box?"box":"boss"}"${srcOpen[box?"box":"boss"]?" open":""}><summary>沒記王的 ${loose.length} 筆，可以改來源</summary><p class="hint">這些紀錄沒有寫是哪隻王，目前算「${box?"開箱":"王直接掉"}」。不對的話按右邊的按鈕改。</p>${loose.map(d=>`<div class="prow">${dropPic(d)}<span class="g">${esc(itemName(d.itemId))}<br><small style="color:var(--ink-dim)">${d.date}　${esc(charName(d.characterId))}</small></span><button class="sbtn" data-src="${d.id}" data-to="${box?"boss":"box"}">改成${box?"王直接掉":"開箱"}</button></div>`).join("")}</details>`:""}</section>`;
+}
+const srcOpen={};
+function subPitch(){
+  const all=pitchDrops();
+  return pitchPanel("漆黑飾品箱 · 開箱統計","只算從漆黑飾品箱開出來的，王直接掉的在下面另外算。",all.filter(fromBox),true)
+    +pitchPanel("漆黑裝 · 王直接掉","真希拉、戴斯克、威爾、露希妲、戴米安、史烏、頓凱爾這類王直接掉的，不算進開箱數和機率。",all.filter(d=>!fromBox(d)),false);
+}
 function ensureItem(name){name=realName(name);data.gone=data.gone.filter(x=>x!==normItem(name));let it=data.items.find(i=>i.name===name);if(it)delete it.hid;else{it={id:uid(),name};data.items.push(it);}return it;}
 /* 刪物品：有紀錄用到的只從清單藏起來，舊紀錄的名稱和價值才不會不見 */
 /* 刪角色：有紀錄的只是收起來(hid)，名字、掉寶、結晶都留著，可復原；完全沒紀錄的才真的移除 */
@@ -745,6 +747,8 @@ function dropDetail(id){
     <div class="ddl"><table><thead><tr>${th("date","日期")}<th>週次</th>${th("who","誰掉的")}${th("boss","哪隻王")}${th("val","當時價值",' class="num"')}</tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${esc(charName(d.characterId))}</td><td>${d.boss?esc(d.boss):`<span style="color:var(--ink-dim)">沒記</span>`}</td><td class="num">${fmt(valueOf(d))}</td></tr>`).join("")}</tbody></table></div></div></td></tr>`;
 }
 function bindBoss(){
+  document.querySelectorAll("[data-psrc]").forEach(x=>x.ontoggle=()=>{srcOpen[x.dataset.psrc]=x.open;});
+  document.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>{const d=data.drops.find(x=>x.id===b.dataset.src);d.src=b.dataset.to;save();render();toast(d.src==="box"?"已改成開箱":"已改成王直接掉");});
   document.querySelectorAll("[data-unhide]").forEach(b=>b.onclick=()=>{const c=data.characters.find(x=>x.id===b.dataset.unhide);restoreChara(c);save();render();toast("已復原 "+c.name);});
   document.querySelectorAll("[data-dop]").forEach(r=>r.onclick=()=>{const id=r.dataset.dop;dropOpen=dropOpen===id?"":id;dropChar="";render();const b=document.querySelector(`[data-dop="${id}"] button`);if(b)b.focus({preventScroll:true});});
   document.querySelectorAll("[data-ds]").forEach(b=>b.onclick=()=>{const k=b.dataset.ds,bar=!!b.closest(".sortbar");if(dropSort===k)dropDesc=!dropDesc;else{dropSort=k;dropDesc=k!=="name";}try{localStorage.setItem("lootledger_sort",JSON.stringify({k:dropSort,d:dropDesc}));}catch(e){}render();const n=document.querySelector((bar?".sortbar ":"th ")+`[data-ds="${k}"]`);if(n)n.focus({preventScroll:true});});
