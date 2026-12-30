@@ -208,6 +208,11 @@
 
   .askm{z-index:120;} .askm .modal{max-width:420px;margin:auto;} .askm p{margin:10px 0 0;line-height:1.6;color:var(--ink-dim);} .askm input{margin-top:14px;width:100%;font-size:16px;} .askm .askerr{color:var(--red);min-height:1.4em;margin-top:6px;font-size:13.5px;}
   .askbtn{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;} .askbtn .sbtn{padding:10px 18px;font-size:15px;}
+
+  .pn{display:block;font-size:12px;font-weight:400;color:var(--ink-dim);white-space:nowrap;} .prow .num{text-align:right;min-width:52px;} select[data-dparty]{width:auto;} select[data-rparty]{width:auto;font-size:13px;padding:3px 6px;margin-top:4px;}
+
+  select[data-rparty]{display:block;margin-left:auto;} .recent td{vertical-align:middle;}
+  @media (max-width:560px){table.recent{display:block;overflow-x:auto;} .recent :is(td,th){white-space:nowrap;padding-left:8px;padding-right:8px;}}
 </style>
 </head>
 <body>
@@ -251,7 +256,7 @@ function load(){
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){storageOK=false;renderStoreWarn();}}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const $=s=>document.querySelector(s);
-const fmt=n=>(Number(n)||0).toLocaleString("en-US");
+const fmt=n=>(Number(n)||0).toLocaleString("en-US",{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 const charName=id=>(data.characters.find(c=>c.id===id)||{}).name||"（已刪角色）";
@@ -264,7 +269,7 @@ function priceAt(id,date){
   [...rules].sort((a,b)=>a.from.localeCompare(b.from)).forEach(r=>{ if(r.from<=date) p=Number(r.price)||0; });
   return p;
 }
-const valueOf=d=>priceAt(d.itemId,d.date);
+const valueOf=d=>priceAt(d.itemId,d.date)/(Number(d.party)||1);   // 組隊打的依人數平分
 let toastTimer;
 function toast(m,e){const t=$("#toast");t.textContent=m;t.className="toast show"+(e?" err":"");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className="toast",2200);}
 function grandTotal(){return yDrops().reduce((s,d)=>s+valueOf(d),0);}
@@ -281,13 +286,14 @@ function viewLog(){
       <div><label class="f">日期</label><input type="date" id="dDate" value="${today()}"></div>
       <div><label class="f">哪隻王（可不選）</label><select id="dBoss">${logBossOpts()}</select></div>
       <div><label class="f">誰掉的</label><select id="dChar">${opts(actChars())}</select></div>
+      <div><label class="f">幾人平分</label>${partySel(1,'id="dParty"')}</div>
       <div style="flex:0 0 auto"><label class="f">&nbsp;</label><button class="btn" id="addDrop">登記掉寶</button></div></div><div id="logPick"></div>`;
   const recent=[...data.drops].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)).slice(0,40);
-  let rows=recent.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${picName(d)}</td><td>${bossCell(d)}</td><td>${esc(charName(d.characterId))}</td><td class="num gold">${fmt(valueOf(d))}</td><td class="num"><button class="icon" data-del="${d.id}">×</button></td></tr>`).join("");
+  let rows=recent.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${picName(d)}</td><td>${bossCell(d)}</td><td>${esc(charName(d.characterId))}</td><td class="num gold">${valCell(d)}${partySel(dparty(d),`data-rparty="${d.id}"`)}</td><td class="num"><button class="icon" data-del="${d.id}">×</button></td></tr>`).join("");
   if(!recent.length)rows=`<tr><td colspan="7" class="empty">還沒有紀錄。</td></tr>`;
   return `<section class="panel"><h2>登記一筆掉寶</h2><p class="hint">選日期和誰掉的，點掉落物的圖片，再按「登記掉寶」。</p>${form}</section>
-    <section class="panel"><h2>最近紀錄</h2><p class="hint">最新 40 筆，完整統計看「統計報表」。</p>
-    <table><thead><tr><th>日期</th><th>週次</th><th>物品</th><th>王</th><th>角色</th><th class="num">價值</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    <section class="panel"><h2>最近紀錄</h2><p class="hint">最新 40 筆，完整統計看「統計報表」。人數記錯可以直接在這裡改。</p>
+    <table class="recent"><thead><tr><th>日期</th><th>週次</th><th>物品</th><th>王</th><th>角色</th><th class="num">價值</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
 function itemCount(id){return yDrops().filter(d=>d.itemId===id).length;}
@@ -302,7 +308,7 @@ function viewStats(){
 function subDrops(){
   const rows=dropRows().map((x,n)=>{const sub=x.sub;
       return `<tr data-dop="${x.i.id}"><td class="rank">${n+1}</td><td><button class="dop" aria-expanded="${dropOpen===x.i.id}">${picName({itemId:x.i.id})}</button></td><td class="num"><span class="badge g">${x.c}</span></td><td class="num">${fmt(priceAt(x.i.id,today()))}</td><td class="num gold">${fmt(sub)}</td></tr>`+(dropOpen===x.i.id?dropDetail(x.i.id):"");}).join("");
-  return `<section class="panel"><h2>掉寶統計</h2><p class="hint">點一樣物品，可以看每一筆是哪天、誰掉的。單價顯示今日價；小計依各筆掉寶當日的價錢計算。</p>
+  return `<section class="panel"><h2>掉寶統計</h2><p class="hint">點一樣物品，可以看每一筆是哪天、誰掉的。單價顯示今日價；小計依各筆掉寶當日的價錢計算，組隊打的只算分到的部分。</p>
     ${sortBar()}<table><thead><tr><th class="rank">#</th><th>物品</th>${dsTh("c","次數")}${dsTh("p","單價(今日)")}${dsTh("sub","小計")}</tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 function subChar(){
@@ -327,7 +333,7 @@ function subWeek(){
   const byWeek={};yDrops().forEach(d=>{const w=weekKey(d.date);(byWeek[w]=byWeek[w]||[]).push(d);});
   const html=Object.keys(byWeek).sort((a,b)=>weekSort(b,a)).map(w=>{
     const list=byWeek[w],sum=list.reduce((s,d)=>s+valueOf(d),0);
-    const inner=[...list].sort((a,b)=>a.date.localeCompare(b.date)).map(d=>`<tr><td>${esc(d.date)}</td><td>${picName(d)}</td><td>${esc(charName(d.characterId))}</td><td class="num gold">${fmt(valueOf(d))}</td></tr>`).join("");
+    const inner=[...list].sort((a,b)=>a.date.localeCompare(b.date)).map(d=>`<tr><td>${esc(d.date)}</td><td>${picName(d)}</td><td>${esc(charName(d.characterId))}</td><td class="num gold">${valCell(d)}</td></tr>`).join("");
     return `<div class="week-block"><div class="week-head"><span>${weekName(w)}　<span style="color:var(--ink-faint)">(${weekRange(w)})　${list.length} 筆</span></span><span class="wsum">${fmt(sum)}</span></div><div class="week-body"><table><tbody>${inner}</tbody></table></div></div>`;
   }).join("");
   return `<section class="panel"><h2>依週次統計</h2>${html}</section>`;
@@ -337,7 +343,7 @@ function subDetail(){
   const opts=statChars().map(c=>`<option value="${c.id}"${c.id===statsChar?' selected':''}>${esc(c.name)}</option>`).join("");
   const list=yDrops().filter(d=>d.characterId===statsChar).sort((a,b)=>b.date.localeCompare(a.date));
   const v=list.reduce((s,d)=>s+valueOf(d),0);
-  const rows=list.map(d=>`<tr><td class="rank">${weekIndex(d.date)}</td><td>${esc(d.date)}</td><td>${picName(d)}</td><td class="num gold">${fmt(valueOf(d))}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">這位角色還沒有紀錄。</td></tr>`;
+  const rows=list.map(d=>`<tr><td class="rank">${weekIndex(d.date)}</td><td>${esc(d.date)}</td><td>${picName(d)}</td><td class="num gold">${valCell(d)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">這位角色還沒有紀錄。</td></tr>`;
   return `<section class="panel">
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
       <div><h2 style="margin:0">個人明細</h2><div class="hint" style="margin:2px 0 0">${esc(charName(statsChar))} 共取得 ${list.length} 件</div></div>
@@ -386,7 +392,7 @@ function viewBackup(){
 
 function bind(){
   bindBoss();
-  const ad=$("#addDrop");if(ad)ad.onclick=()=>{const date=$("#dDate").value||today(),bv=$("#dBoss").value,itemId=logItem?ensureItem(logItem).id:"",characterId=$("#dChar").value;if(!itemId||!characterId){toast("請先選物品和角色",true);return;}{const r={id:uid(),itemId,characterId,date};if(bv){[r.bk,r.bh]=bv.split("|");r.boss=bossLabel({k:r.bk,h:r.bh});}const sr=logSrc();if(sr)r.src=sr;logOpen=false;data.drops.push(r);}save();render();toast("已登記 ✔");};
+  const ad=$("#addDrop");if(ad)ad.onclick=()=>{const date=$("#dDate").value||today(),bv=$("#dBoss").value,itemId=logItem?ensureItem(logItem).id:"",characterId=$("#dChar").value;if(!itemId||!characterId){toast("請先選物品和角色",true);return;}{const r={id:uid(),itemId,characterId,date,party:Number($("#dParty").value)||1};if(bv){[r.bk,r.bh]=bv.split("|");r.boss=bossLabel({k:r.bk,h:r.bh});}const sr=logSrc();if(sr)r.src=sr;logOpen=false;data.drops.push(r);}save();render();toast("已登記 ✔");};
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{data.drops=data.drops.filter(d=>d.id!==b.dataset.del);save();render();toast("已刪除一筆");});
   document.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>{statsSub=b.dataset.sub;render();});
   const dc=$("#detailChar");if(dc)dc.onchange=()=>{statsChar=dc.value;render();};
@@ -423,8 +429,8 @@ const stamp=()=>today().replace(/-/g,"");
 function doExportJson(){download("掉寶帳本備份_"+stamp()+".json",new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));toast("已匯出 JSON");}
 function doImportJson(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);const next=Object.assign(blank(),{characters:Array.isArray(o.characters)?o.characters:[],items:Array.isArray(o.items)?o.items:[],prices:o.prices&&typeof o.prices==="object"?o.prices:{},priceRules:o.priceRules&&typeof o.priceRules==="object"?o.priceRules:{},drops:Array.isArray(o.drops)?o.drops:[],anchor:typeof o.anchor==="string"?o.anchor:"",bossPlan:o.bossPlan&&typeof o.bossPlan==="object"?o.bossPlan:{},bossLog:Array.isArray(o.bossLog)?o.bossLog:[],crystalPrices:o.crystalPrices&&typeof o.crystalPrices==="object"?o.crystalPrices:{},crystalCap:Number(o.crystalCap)||0,crystalVer:Number(o.crystalVer)||0,itemVer:Number(o.itemVer)||0,gone:Array.isArray(o.gone)?o.gone:[]});const put=()=>{data=next;migrate();save();render();toast("已還原備份 ✔");};if(data.drops.length||data.bossLog.length||data.characters.length)ask({title:"匯入備份？",msg:`會用備份蓋掉目前的資料，不會合併。備份裡有 ${next.characters.length} 位角色、${next.drops.length} 筆掉寶、${next.bossLog.length} 次通關。`,ok:"匯入",danger:true,onOk:put});else put();}catch(err){toast("檔案格式不符，讀不進來。",true);}e.target.value="";};r.readAsText(f);}
 function doExportXlsx(){
-  const detail=[["日期","週次","物品","角色","當日價","王"]];
-  [...yDrops()].sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>detail.push([d.date,"第"+weekIndex(d.date)+"周",itemName(d.itemId),charName(d.characterId),valueOf(d),d.boss||""]));
+  const detail=[["日期","週次","物品","角色","整件價","人數","分到的價值","王"]];
+  [...yDrops()].sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>detail.push([d.date,"第"+weekIndex(d.date)+"周",itemName(d.itemId),charName(d.characterId),priceAt(d.itemId,d.date),dparty(d),Math.round(valueOf(d)*100)/100,d.boss||""]));
   const byChar={};yDrops().forEach(d=>{(byChar[d.characterId]=byChar[d.characterId]||[]).push(d);});
   const cs=[["角色","筆數","累積價值","打到的物品"]];
   statChars().forEach(c=>{const l=byChar[c.id]||[],sum=l.reduce((s,d)=>s+valueOf(d),0);const it={};l.forEach(d=>it[d.itemId]=(it[d.itemId]||0)+1);cs.push([c.name,l.length,sum,Object.keys(it).map(id=>itemName(id)+"×"+it[id]).join("、")]);});
@@ -493,6 +499,8 @@ function migrate(){
   if(!(data.itemVer>=3)){const cut=new Set(["世代傳承的遠古決心", "交織的凶獸之環", "凶星機器人", "史烏機器人", "咖凌機器人", "守護者天使戒指", "尤比太機器人", "尼基機器人", "巴德利斯機器人", "戴米安機器人", "敵對者機器人", "星耀耳環", "林波洛伊德", "殲滅兵器史烏機器人", "破曉墜飾", "遺留的卡洛斯意志", "露希妲機器人"]);data.items.filter(i=>cut.has(i.name)&&!data.prices[i.id]&&!((data.priceRules||{})[i.id]||[]).length).forEach(i=>{if(data.drops.some(d=>d.itemId===i.id))i.hid=1;else{data.items=data.items.filter(x=>x!==i);delete data.prices[i.id];}});data.itemVer=3;}
   
   const w=data.items.find(i=>i.name==="飢渴的血色冤魂");if(w&&!data.items.some(i=>i.name==="飢餓的血色冤魂"))w.name="飢餓的血色冤魂";if(!(data.crystalVer>=2))data.bossLog.forEach(l=>{if(l.price===OLD_PRICE[l.k+"|"+l.h])l.price=diffOf(l.k,l.h).p;});
+  /* 掉寶依人數平分：之前登記的沒有人數，找同一週同一格的通關紀錄補上；找不到就算單人 */
+  data.drops.forEach(d=>{if(d.party||!d.be)return;const id=d.be.split("#")[0],l=data.bossLog.find(l=>l.entryId===id&&l.charId===d.characterId&&weekStart(l.date)===weekStart(d.date));if(l)d.party=Number(l.party)||1;});
   if(!(data.crystalVer>=3)){data.crystalCap=Number(data.crystalCap)||12;data.crystalVer=3;}}
 const DIFFS=["終極","混沌","困難","普通","簡單"];
 const bossOf=k=>BOSSES.find(b=>b.k===k)||{k,n:k,d:[]};
@@ -621,7 +629,7 @@ function mPlan(){
   return ["編輯 · "+charName(cid),`<label class="f">角色名稱</label><input id="mName" value="${esc(charName(cid))}">
     ${others.length?`<div class="prow" style="border:0"><span class="g" style="color:var(--ink-dim)">從其他角色複製清單</span><select id="mCopy"><option value="">選擇角色</option>${others.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>`:""}
     <h3>每週要打的王（${counted(plan).length}${data.crystalCap?` / ${data.crystalCap}`:""}）${data.crystalCap&&counted(plan).length>data.crystalCap?` <small style="color:#ff9d9d;font-weight:400">超過每週上限，結晶只算最貴的 ${data.crystalCap} 顆</small>`:""}</h3><p class="hint">梅琳和黑魔法師不算在內。</p>${sel||`<p class="hint">還沒選，從下面點頭像加入。</p>`}
-    <h3>點頭像加入</h3><p class="hint">同一隻可以點兩次，會分成 #1、#2；黑魔法師選一個難度就好，打完會多出一格給重置券用（每月最多 2 次）。結晶收入會依隊伍人數平分。</p>${list}
+    <h3>點頭像加入</h3><p class="hint">同一隻可以點兩次，會分成 #1、#2；黑魔法師選一個難度就好，打完會多出一格給重置券用（每月最多 2 次）。結晶和掉寶都會依右邊選的人數平分。</p>${list}
     <div style="margin-top:22px"><button class="sbtn danger" data-delchar="1">刪除這個角色</button></div>`];
 }
 const normItem=s=>s.replace(/[()（）]/g,"").replace("卓越鐵鎚","鐵鎚").replace("臉部裝飾","臉飾").replace("選擇箱","").replace("鐵鎚眼罩","鐵鎚眼飾");
@@ -644,6 +652,8 @@ const pitchList=()=>BOX_ITEMS.map(n=>shown().find(i=>normItem(i.name)===normItem
 function splitBox(gs){const b=gs.find(g=>g[0]==="漆黑飾品箱開出"),rest=gs.filter(g=>g!==b);if(b&&!(rest[0]&&rest[0][0]==="直接掉落"))rest.unshift(["直接掉落",[]]);return{rest,box:b?b[1]:[]};}
 const boxFace=open=>`<span class="ipic"><img src="${ICONS["混沌的漆黑飾品箱"]}" alt=""></span><span>漆黑箱 ${open?"▴":"▾"}</span>`;
 const srcNote=d=>isPitch(itemName(d.itemId))&&fromBox(d)?"漆黑箱開出":"";
+const dparty=d=>Number(d.party)||1;
+const valCell=d=>fmt(valueOf(d))+(dparty(d)>1?`<small class="pn">${fmt(priceAt(d.itemId,d.date))} ÷ ${dparty(d)} 人</small>`:"");
 const bossCell=d=>esc(d.boss||(srcNote(d)?"":"—"))+(srcNote(d)?`${d.boss?" · ":""}漆黑箱`:"");
 /* 掉寶紀錄 -> 屬於哪個通關格。be=格子ID；早一版只有王名，歸到第一隻同名的 */
 const sameBoss=(d,e)=>d.boss===bossLabel(e);
@@ -703,7 +713,7 @@ function mLoot(){
     ${rest.filter(g=>g[1].length||(g[0]==="直接掉落"&&boxUI)).map(g=>`<h3>${e?g[0]:"漆黑飾品箱"}</h3><div class="lchips">${g[1].map(x=>btn(x,"hot")).join("")}${g[0]==="直接掉落"?boxUI:""}</div>${g[0]==="直接掉落"?boxIn:""}`).join("")||(e?`<p class="hint">資料裡沒有這隻王的特別掉落，用下面的「其他物品」。</p>`:"")}
     ${e?`<button class="sbtn" style="margin-top:14px" data-more="1">${modal.more?"收起其他物品":"不在上面？選其他物品"}</button>`:""}
     ${modal.more||!e?`<div class="lchips" style="margin-top:10px">${other.map(i=>btn({name:i.name,id:i.id},"")).join("")}</div>`:""}
-    <h3>${e?"這隻王":"這週"}已登記（${list.length}）</h3>${list.map(d=>`<div class="prow">${dropPic(d)}<span class="g">${esc(itemName(d.itemId))}<br><small style="color:var(--ink-dim)">${d.date}${srcNote(d)?"　"+srcNote(d):""}</small></span><span class="gold">${fmt(valueOf(d))}</span><button class="icon" data-unloot="${d.id}" aria-label="刪除">×</button></div>`).join("")||`<p class="hint">還沒有。沒噴寶直接按「完成」。</p>`}
+    <h3>${e?"這隻王":"這週"}已登記（${list.length}）</h3>${list.map(d=>`<div class="prow">${dropPic(d)}<span class="g">${esc(itemName(d.itemId))}<br><small style="color:var(--ink-dim)">${d.date}${srcNote(d)?"　"+srcNote(d):""}</small></span>${partySel(dparty(d),`data-dparty="${d.id}"`)}<span class="gold num">${valCell(d)}</span><button class="icon" data-unloot="${d.id}" aria-label="刪除">×</button></div>`).join("")||`<p class="hint">還沒有。沒噴寶直接按「完成」。</p>`}
     <div class="prow" style="border:0"><span class="g" style="color:var(--ink-dim)">日期</span><input type="date" id="mDate" style="width:auto" value="${modal.date}" min="${viewWeek}" max="${addDays(viewWeek,6)}"></div>
     ${groups.some(g=>g[1].some(x=>!x.id))?`<p class="hint">標「新」的是物品清單還沒有的，點了會自動加入，價錢再到「物品價錢」填。</p>`:""}`];
 }
@@ -774,7 +784,7 @@ function dropDetail(id){
   const list=all.filter(d=>!dropChar||d.characterId===dropChar).sort((a,b)=>{const v=d=>rowSort==="who"?charName(d.characterId):rowSort==="boss"?(d.boss||""):rowSort==="val"?valueOf(d):d.date;return (rowDesc?-1:1)*cmp(v(a),v(b))||b.date.localeCompare(a.date)||(a.id<b.id?1:-1);});
   const th=(k,n,c="")=>`<th${c} aria-sort="${rowSort===k?(rowDesc?"descending":"ascending"):"none"}"><button class="thb" data-rs="${k}">${n}${arrow(rowSort===k,rowDesc)}</button></th>`;
   return `<tr class="ddr"><td colspan="5"><div class="dd"><div class="ddf"><button data-dc="" aria-pressed="${!dropChar}">全部 ${all.length}</button>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<button data-dc="${c}" aria-pressed="${dropChar===c}">${esc(charName(c))} ${n}</button>`).join("")}</div>
-    <div class="ddl"><table><thead><tr>${th("date","日期")}<th>週次</th>${th("who","誰掉的")}${th("boss","哪隻王")}${th("val","當時價值",' class="num"')}</tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${esc(charName(d.characterId))}</td><td>${d.boss?esc(d.boss):`<span style="color:var(--ink-dim)">沒記</span>`}</td><td class="num">${fmt(valueOf(d))}</td></tr>`).join("")}</tbody></table></div></div></td></tr>`;
+    <div class="ddl"><table><thead><tr>${th("date","日期")}<th>週次</th>${th("who","誰掉的")}${th("boss","哪隻王")}${th("val","當時價值",' class="num"')}</tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${esc(charName(d.characterId))}</td><td>${d.boss?esc(d.boss):`<span style="color:var(--ink-dim)">沒記</span>`}</td><td class="num">${valCell(d)}</td></tr>`).join("")}</tbody></table></div></div></td></tr>`;
 }
 function bindBoss(){
   document.querySelectorAll("[data-psrc]").forEach(x=>x.ontoggle=()=>{srcOpen[x.dataset.psrc]=x.open;});
@@ -785,7 +795,9 @@ function bindBoss(){
   document.querySelectorAll("[data-rs]").forEach(b=>b.onclick=()=>{const k=b.dataset.rs;if(rowSort===k)rowDesc=!rowDesc;else{rowSort=k;rowDesc=k==="date"||k==="val";}render();const n=document.querySelector(`[data-rs="${k}"]`);if(n)n.focus({preventScroll:true});});
   document.querySelectorAll("[data-dc]").forEach(b=>b.onclick=()=>{dropChar=b.dataset.dc;render();});
   const sc=$("#bossStatChar");if(sc)sc.onchange=()=>{bossStatChar=sc.value;render();};
-  const lb=$("#dBoss");if(lb){lb.value=logBoss;lb.onchange=()=>{logBoss=lb.value;logOpen=false;drawPicker();};drawPicker();}
+  const lb=$("#dBoss");if(lb){lb.value=logBoss;const dc=$("#dChar"),dp=$("#dParty"),def=()=>{const[k,h]=lb.value.split("|"),pl=data.bossPlan[dc.value]||[],e=pl.find(x=>x.k===k&&x.h===h)||pl.find(x=>x.k===k);dp.value=String(e&&e.party||1);};def();
+    dc.addEventListener("change",def);lb.onchange=()=>{logBoss=lb.value;logOpen=false;def();drawPicker();};drawPicker();}
+  document.querySelectorAll("[data-rparty]").forEach(x=>x.onchange=()=>{data.drops.find(d=>d.id===x.dataset.rparty).party=Number(x.value);save();render();toast("已改成"+(x.value==="1"?"單人":" "+x.value+" 人平分"));});
   document.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{const i=b.dataset.tog.indexOf(":");toggleBoss(b.dataset.tog.slice(0,i),b.dataset.tog.slice(i+1));});
   document.querySelectorAll("[data-wk]").forEach(b=>b.onclick=()=>{const n=Number(b.dataset.wk),cur=weekStart(today());viewWeek=n?addDays(viewWeek,n):cur;if(viewWeek>cur)viewWeek=cur;render();});
   document.querySelectorAll("[data-bact]").forEach(b=>b.onclick=()=>{const a=b.dataset.bact,c=b.dataset.c;
@@ -804,7 +816,7 @@ document.addEventListener("click",ev=>{
   else if(v=q("data-unplan"))data.bossPlan[modal.c]=data.bossPlan[modal.c].filter(e=>e.id!==v);
   else if(q("data-box")){modal.box=!modal.box;drawModal();const n=document.querySelector("#modal [data-box]");if(n)n.focus({preventScroll:true});return;}
   else if(v=q("data-loot")){const it=ensureItem(v),viaBox=!!q("data-frombox");
-    const e=entriesFor(modal.c).find(x=>x.id===modal.boss),r={id:uid(),itemId:it.id,characterId:modal.c,date:modal.date};if(e){const x=logFor(e)||e;r.boss=bossLabel(x);r.bk=x.k;r.bh=x.h;r.be=e.id;}if(viaBox)r.src="box";else if(!e&&isPitch(v))r.src="boss";modal.box=false;data.drops.push(r);toast("已登記 "+v+" ✔");}
+    const e=entriesFor(modal.c).find(x=>x.id===modal.boss),r={id:uid(),itemId:it.id,characterId:modal.c,date:modal.date};if(e){const x=logFor(e)||e;r.boss=bossLabel(x);r.bk=x.k;r.bh=x.h;r.be=e.id;r.party=Number(x.party)||1;}if(viaBox)r.src="box";else if(!e&&isPitch(v))r.src="boss";modal.box=false;data.drops.push(r);toast("已登記 "+v+" ✔");}
   else if(v=q("data-pick")){modal.boss=v;modal.box=false;drawModal();return;}
   else if(q("data-delchar")){dropChara(modal.c,()=>{closeModal();save();render();toast("已刪除角色，紀錄都還在");});return;}
   else if(q("data-more")){modal.more=!modal.more;drawModal();return;}
@@ -817,7 +829,10 @@ document.addEventListener("change",ev=>{
   if(!modal)return;const t=ev.target;
   if(t.id==="mName"){const n=t.value.trim(),c=data.characters.find(x=>x.id===modal.c);if(n&&c)c.name=n;}
   else if(t.id==="mCopy"){if(!t.value)return;const now=data.bossPlan[modal.c]||[];const from=t.value,cp=()=>{data.bossPlan[modal.c]=data.bossPlan[from].map(e=>({...e,id:uid()}));};if(now.length){t.value="";ask({title:"取代目前的清單？",msg:"這隻角色現在選好的王會換成複製過來的。",ok:"取代",onOk:()=>{cp();save();render();drawModal();}});return;}cp();}
-  else if(t.dataset.party){const e=data.bossPlan[modal.c].find(x=>x.id===t.dataset.party);e.party=Number(t.value);const l=logFor({...e,charId:modal.c});if(l&&inWeek(l.date,viewWeek))l.party=e.party;}
+  else if(t.dataset.party){const e=data.bossPlan[modal.c].find(x=>x.id===t.dataset.party);const was=Number(e.party)||1;e.party=Number(t.value);const l=logFor({...e,charId:modal.c});if(l&&inWeek(l.date,viewWeek))l.party=e.party;
+    /* 這週已登記的掉寶跟著改；單獨改過人數的不動 */
+    data.drops.forEach(d=>{if(d.be&&d.be.split("#")[0]===e.id&&d.characterId===modal.c&&inWeek(d.date,viewWeek)&&dparty(d)===was)d.party=e.party;});}
+  else if(t.dataset.dparty)data.drops.find(x=>x.id===t.dataset.dparty).party=Number(t.value);
   else if(t.id==="mDate"){if(t.value&&inWeek(t.value,viewWeek))modal.date=t.value;else toast("日期要在這一週內",true);}
   else if(t.id==="mCap")data.crystalCap=Math.max(0,Math.floor(Number(t.value)||0));
   else if(t.dataset.cp){if(t.value==="")delete data.crystalPrices[t.dataset.cp];else data.crystalPrices[t.dataset.cp]=Math.round(Number(t.value)*1e4);const[k,h]=t.dataset.cp.split("|");data.bossLog.forEach(l=>{if(!l.price&&l.k===k&&l.h===h)l.price=crystalPrice(k,h);}); /* 之前沒價錢的補上 */}
