@@ -516,9 +516,11 @@ const yrCache={};
 const yearOf=d=>yrCache[d]||(yrCache[d]=addDays(weekStart(d),6).slice(0,4));
 let selYear=yearOf(today()),curYear=selYear;
 const inYear=x=>!selYear||yearOf(x.date)===selYear;
-const yDrops=()=>data.drops.filter(inYear),yLogs=()=>data.bossLog.filter(inYear);
+const yDrops=()=>data.drops.filter(inYear),yLogs=()=>data.bossLog.filter(l=>!selYear||logYear(l)===selYear);
+/* 每週王跟著週走；每月王（黑魔法師）看打的那天是哪一年，12/31 打的算當年 12 月 */
+function logYear(l){return l.t==="m"?l.date.slice(0,4):yearOf(l.date);}
 const yLabel=()=>selYear?selYear+" 年":"全部年份";
-function allYears(){return [...new Set([yearOf(today()),...data.drops.map(d=>yearOf(d.date)),...data.bossLog.map(l=>yearOf(l.date))])].sort().reverse();}
+function allYears(){return [...new Set([yearOf(today()),...data.drops.map(d=>yearOf(d.date)),...data.bossLog.map(logYear)])].sort().reverse();}
 /* 每年第 1 周：包含 1/1 的那個週四週。2026 沿用原本的算法，週次不變；有設起算日的年份用起算日 */
 function anchorOf(y){if(data.anchor&&yearOf(data.anchor)===y)return data.anchor;if(y<="2026"){const a=data.drops.filter(d=>yearOf(d.date)===y).map(d=>d.date).sort()[0];if(a)return a;}return weekStart(y+"-01-01");}
 const dayNo=s=>{const[y,m,d]=s.split("-").map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5);};
@@ -762,7 +764,7 @@ const logBossOpts=()=>`<option value="">不指定</option>`+BOSSES.filter(b=>!b.
 function mHistory(){
   const cur=weekStart(today()),w={};[...data.bossLog,...data.drops].forEach(x=>{w[weekStart(x.date)]=1;});w[cur]=1;
   const rows=Object.keys(w).sort().reverse().map(ws=>{const l=logsIn(ws),d=data.drops.filter(x=>inWeek(x.date,ws));return `<tr><td><button class="sbtn" data-goto="${ws}">${ws===cur?"本週":ws.slice(0,4)+" "+md(ws)+"–"+md(addDays(ws,6))}</button></td><td class="num">${l.length}</td><td class="num gold">${money(crystalSum(l))}</td><td class="num">${d.length} 件 / ${fmt(d.reduce((s,x)=>s+valueOf(x),0))}</td></tr>`;}).join("");
-  const ys=allYears().map(y=>{const l=data.bossLog.filter(x=>yearOf(x.date)===y),d=data.drops.filter(x=>yearOf(x.date)===y);return `<tr><td>${y} 年</td><td class="num">${l.length}</td><td class="num gold">${money(crystalSum(l))}</td><td class="num">${d.length} 件 / ${fmt(d.reduce((s,x)=>s+valueOf(x),0))}</td></tr>`;}).join("");
+  const ys=allYears().map(y=>{const l=data.bossLog.filter(x=>logYear(x)===y),d=data.drops.filter(x=>yearOf(x.date)===y);return `<tr><td>${y} 年</td><td class="num">${l.length}</td><td class="num gold">${money(crystalSum(l))}</td><td class="num">${d.length} 件 / ${fmt(d.reduce((s,x)=>s+valueOf(x),0))}</td></tr>`;}).join("");
   const cs=data.characters.map(c=>({c,l:yLogs().filter(l=>l.charId===c.id)})).filter(x=>x.l.length).map(x=>({...x,v:crystalSum(x.l)})).sort((a,b)=>b.v-a.v).map(x=>`<tr><td>${esc(x.c.name)}</td><td class="num">${x.l.length}</td><td class="num gold">${money(x.v)}</td></tr>`).join("");
   return ["歷史收入",`<h3>每年</h3><table><thead><tr><th>年度</th><th class="num">通關</th><th class="num">結晶</th><th class="num">掉寶</th></tr></thead><tbody>${ys}</tbody></table>${cs?`<h3>各角色結晶（${yLabel()}）</h3><table><thead><tr><th>角色</th><th class="num">通關</th><th class="num">結晶</th></tr></thead><tbody>${cs}</tbody></table>`:""}<h3>每週</h3><p class="hint">點週次可以回去看或補登。</p><div style="overflow-x:auto"><table><thead><tr><th>週</th><th class="num">通關</th><th class="num">結晶</th><th class="num">掉寶</th></tr></thead><tbody>${rows}</tbody></table></div>`];
 }
