@@ -213,6 +213,10 @@
 
   select[data-rparty]{display:block;margin-left:auto;} .recent td{vertical-align:middle;}
   @media (max-width:560px){table.recent{display:block;overflow-x:auto;} .recent :is(td,th){white-space:nowrap;padding-left:8px;padding-right:8px;}}
+
+  .ptable td{vertical-align:top;} .ptable td:first-child{padding-top:14px;} .ptable [data-now]{width:110px;text-align:right;font-size:16px;font-weight:700;}
+  .ph{display:grid;grid-template-columns:minmax(0,170px) 90px 32px;gap:8px;align-items:center;padding:4px 0;font-size:14px;} .ph.on b{color:var(--act);font-size:12.5px;margin-left:4px;} .ph input{width:100%;min-width:0;text-align:right;} .ph input[type=date]{text-align:left;} .ph.add{grid-template-columns:minmax(0,170px) 90px auto;justify-content:start;margin-top:4px;}
+  @media (max-width:560px){.ptable,.ptable tbody{display:block;} .ptable thead{display:none;} .ptable tr{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;} .ptable td{border:0;padding:4px 2px !important;} .ptable [data-pcell]{grid-column:1/-1;} .ph,.ph.add{grid-template-columns:minmax(0,1fr) 84px 32px;} .ph.add{grid-template-columns:minmax(0,1fr) 84px auto;}}
 </style>
 </head>
 <body>
@@ -352,24 +356,7 @@ function subDetail(){
     <table><thead><tr><th class="rank">週次</th><th>日期</th><th>物品</th><th class="num">價值</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
-function viewPrice(){
-  if(!data.items.length)return `<section class="panel"><h2>物品價錢</h2><div class="empty">先到「角色物品」新增物品。</div></section>`;
-  const rows=shown().map(i=>{
-    const rules=[...((data.priceRules&&data.priceRules[i.id])||[])].sort((a,b)=>a.from.localeCompare(b.from));
-    const ruleChips=rules.map((r,ix)=>`<span class="chip">${esc(r.from)} 起 → <b class="gold">${fmt(r.price)}</b><button data-rmrule="${i.id}:${ix}" title="刪除這段變價">×</button></span>`).join("");
-    return `<tr><td style="vertical-align:top;padding-top:14px">${picName({itemId:i.id})}</td>
-      <td class="num" style="width:130px;vertical-align:top"><input type="number" min="0" step="1" data-price="${i.id}" value="${priceOf(i.id)||""}" placeholder="0" style="text-align:right"></td>
-      <td style="vertical-align:top">
-        ${ruleChips?`<div style="padding-top:5px">${ruleChips}</div>`:""}<details class="vr"><summary>＋ 某天起改價</summary>
-        <div class="row" style="align-items:center">
-          <div style="flex:0 0 150px;min-width:150px"><input type="date" data-rulefrom="${i.id}"></div>
-          <div style="flex:0 0 100px;min-width:100px"><input type="number" min="0" step="1" data-ruleprice="${i.id}" placeholder="新價"></div>
-          <div style="flex:0 0 auto"><button class="btn ghost" style="padding:7px 11px;font-size:13px" data-addrule="${i.id}">新增變價</button></div>
-        </div></details></td></tr>`;}).join("");
-  return `<section class="panel"><h2>物品價錢</h2>
-    <p class="hint">左邊是<b>基準價</b>，沒填就算 0。價錢若某天起改變，按「某天起改價」填生效日＋新價：<b>生效日（含）之後</b>的掉寶用新價，之前的維持原價。可設多段，所有統計與 Excel 都會照掉寶日期自動取對的價。</p>
-    <table><thead><tr><th>物品</th><th class="num">基準價</th><th>變價（生效日起）</th></tr></thead><tbody>${rows}</tbody></table></section>`;
-}
+function viewPrice(){return viewPriceNow();}
 
 function viewSetup(){
   const chips=(a,k)=>a.length?a.map(o=>`<span class="chip${k==="item"?" it":""}">${k==="item"&&itemIcon(o.name)?itemPic(o.name):""}${esc(o.name)}<button data-rm="${k}:${o.id}">×</button></span>`).join(""):`<span class="empty" style="padding:6px 0;display:inline-block">尚未新增</span>`;
@@ -400,23 +387,6 @@ function bind(){
   const aI=$("#addItem");if(aI){const go=()=>{const n=$("#newItem").value.trim();if(!n)return;ensureItem(n);save();render();toast("已新增物品");};aI.onclick=go;$("#newItem").onkeydown=e=>{if(e.key==="Enter")go();};}
   document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const[k,id]=b.dataset.rm.split(":");if(k==="char"){dropChara(id,()=>{save();render();toast("已刪除角色");});return;}else{dropItem(id);}save();render();toast("已刪除");});
   const sa=$("#saveAnchor");if(sa)sa.onclick=()=>{data.anchor=$("#anchor").value;save();render();toast("已更新起算日");};
-  document.querySelectorAll("[data-price]").forEach(inp=>inp.onchange=()=>{data.prices[inp.dataset.price]=Number(inp.value)||0;save();refreshHeader();toast("價錢已更新");});
-  document.querySelectorAll("[data-addrule]").forEach(b=>b.onclick=()=>{
-    const id=b.dataset.addrule;
-    const from=document.querySelector(`[data-rulefrom="${id}"]`).value;
-    const price=document.querySelector(`[data-ruleprice="${id}"]`).value;
-    if(!from){toast("請先選生效日",true);return;}
-    if(price===""){toast("請填新價錢",true);return;}
-    data.priceRules=data.priceRules||{};
-    (data.priceRules[id]=data.priceRules[id]||[]).push({from,price:Number(price)||0});
-    save();render();toast("已新增變價 ✔");
-  });
-  document.querySelectorAll("[data-rmrule]").forEach(b=>b.onclick=()=>{
-    const[id,ix]=b.dataset.rmrule.split(":");
-    const arr=[...((data.priceRules&&data.priceRules[id])||[])].sort((a,b)=>a.from.localeCompare(b.from));
-    arr.splice(Number(ix),1);
-    data.priceRules[id]=arr;save();render();toast("已刪除變價");
-  });
   const ej=$("#expJson");if(ej)ej.onclick=doExportJson;
   const ib=$("#impJsonBtn");if(ib)ib.onclick=()=>$("#impJson").click();
   const ij=$("#impJson");if(ij)ij.onchange=doImportJson;
@@ -437,8 +407,8 @@ function doExportXlsx(){
   const byWeek={};yDrops().forEach(d=>{const w=weekKey(d.date);(byWeek[w]=byWeek[w]||[]).push(d);});
   const wsx=[["週次","日期範圍","筆數","小計價值"]];
   Object.keys(byWeek).sort(weekSort).forEach(w=>{const l=byWeek[w];wsx.push([weekName(w),weekRange(w),l.length,l.reduce((s,d)=>s+valueOf(d),0)]);});
-  const ps=[["物品","基準價","變價規則"]];
-  data.items.forEach(i=>{const rules=[...((data.priceRules&&data.priceRules[i.id])||[])].sort((a,b)=>a.from.localeCompare(b.from)).map(r=>r.from+"起"+r.price).join("；");ps.push([i.name,priceOf(i.id),rules]);});
+  const ps=[["物品","現在價錢","改價紀錄"]];
+  data.items.forEach(i=>{const rs=rulesOf(i.id);ps.push([i.name,priceAt(i.id,today()),rs.length?[rs[0].from+"之前 "+priceOf(i.id),...rs.map(r=>r.from+"起 "+r.price)].join("；"):""]);});
   if(typeof XLSX==="undefined"){const csv=detail.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\r\n");download("掉寶明細_"+(selYear||"全部")+"_"+stamp()+".csv",new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));toast("已用 CSV 匯出（Excel 可開）");return;}
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(detail),"掉寶明細");
@@ -698,6 +668,43 @@ function dropChara(id,after){const c=data.characters.find(x=>x.id===id);if(!c)re
 function restoreChara(c){delete c.hid;if(c.plan){data.bossPlan[c.id]=c.plan;delete c.plan;}}
 /* 新增同名的已刪角色＝復原，紀錄會接回來 */
 function addChara(n){const old=data.characters.find(c=>c.hid&&c.name===n);if(old){restoreChara(old);return old.id;}const id=uid();data.characters.push({id,name:n});return id;}
+/* 物品價錢：畫面上只填「現在價錢」。之前有掉過的，改價從今天起算，舊紀錄維持當時的價；
+   prices[id] 是最早的價錢，priceRules[id] 是之後每次改價 */
+const rulesOf=id=>[...((data.priceRules||{})[id]||[])].sort((a,b)=>a.from.localeCompare(b.from));
+function putRule(id,from,price){const l=((data.priceRules||{})[id]||[]).filter(r=>r.from!==from);l.push({from,price});data.priceRules[id]=l;}
+function setNow(id,v){
+  const t=today(),rs=rulesOf(id);if(v===priceAt(id,t))return "";
+  const past=data.drops.some(d=>d.itemId===id&&d.date<t),before=rs.filter(r=>r.from<t);
+  if(!before.length&&(!past||!priceOf(id))){data.priceRules[id]=rs.filter(r=>r.from>t);data.prices[id]=v;return "價錢已更新";}
+  data.priceRules[id]=rs.filter(r=>r.from!==t);
+  if(v!==priceAt(id,t))putRule(id,t,v);
+  return v===priceAt(id,t)&&rulesOf(id).some(r=>r.from===t)?"從今天起改成 "+fmt(v)+"，之前的紀錄不變":"已改回 "+fmt(v);
+}
+const histOpen={};
+function priceHist(id){
+  const rs=rulesOf(id),t=today(),cur=rs.filter(r=>r.from<=t).pop(),num=(v,a,l)=>`<input type="number" min="0" step="any" value="${v}" ${a} aria-label="${l}">`;
+  const line=(txt,inp,del,on)=>`<div class="ph${on?" on":""}"><span>${txt}${on?" <b>現在</b>":""}</span>${inp}${del||'<span class="phx"></span>'}</div>`;
+  return `<details class="vr" data-hist="${id}"${histOpen[id]?" open":""}><summary>${rs.length?`改過 ${rs.length} 次，看紀錄`:"指定日期改價"}</summary>
+    ${rs.length?line(`${rs[0].from} 之前`,num(priceOf(id),`data-hbase="1"`,"最早的價錢"),"",!cur)+rs.map(r=>line(`${r.from} 起`,num(Number(r.price)||0,`data-hrule="${r.from}"`,r.from+" 起的價錢"),`<button class="icon" data-hdel="${r.from}" aria-label="刪除 ${r.from} 的改價">×</button>`,r===cur)).join(""):""}
+    <div class="ph add"><input type="date" data-hfrom="1" aria-label="從哪天起改價"><input type="number" min="0" step="any" data-hprice="1" placeholder="新價" aria-label="新價"><button class="sbtn" data-hadd="1">加入</button></div></details>`;
+}
+function viewPriceNow(){
+  if(!shown().length)return `<section class="panel"><h2>物品價錢</h2><div class="empty">先到「角色物品」新增物品。</div></section>`;
+  return `<section class="panel"><h2>物品價錢</h2><p class="hint">直接填<b>現在價錢</b>就好，沒填算 0。改價從今天起算，<b>之前掉的維持當時的價錢</b>。要補過去某天的改價，按「指定日期改價」。</p>
+    <table class="ptable"><thead><tr><th>物品</th><th class="num">現在價錢</th><th>改價紀錄</th></tr></thead><tbody>${shown().map(i=>`<tr><td>${picName({itemId:i.id})}</td><td class="num"><input type="number" min="0" step="any" data-now="${i.id}" value="${priceAt(i.id,today())||""}" placeholder="0" aria-label="${esc(i.name)} 現在價錢"></td><td data-pcell="${i.id}">${priceHist(i.id)}</td></tr>`).join("")}</tbody></table></section>`;
+}
+/* 只重畫那一列，填完按 Tab 才不會跳掉 */
+function bindPrice(){
+  const redraw=id=>{const c=document.querySelector(`[data-pcell="${id}"]`);c.innerHTML=priceHist(id);const n=document.querySelector(`[data-now="${id}"]`);if(n)n.value=priceAt(id,today())||"";wire(c,id);save();refreshHeader();};
+  const wire=(c,id)=>{const q=x=>c.querySelector(x);
+    q("details").ontoggle=e=>{histOpen[id]=e.target.open;};
+    if(q("[data-hbase]"))q("[data-hbase]").onchange=e=>{data.prices[id]=Number(e.target.value)||0;redraw(id);toast("價錢已更新");};
+    c.querySelectorAll("[data-hrule]").forEach(x=>x.onchange=()=>{putRule(id,x.dataset.hrule,Number(x.value)||0);redraw(id);toast("價錢已更新");});
+    c.querySelectorAll("[data-hdel]").forEach(x=>x.onclick=()=>{data.priceRules[id]=rulesOf(id).filter(r=>r.from!==x.dataset.hdel);redraw(id);toast("已刪除這次改價");});
+    q("[data-hadd]").onclick=()=>{const f=q("[data-hfrom]").value,p=q("[data-hprice]").value;if(!f){toast("請先選日期",true);return;}if(p===""){toast("請填新價錢",true);return;}putRule(id,f,Number(p)||0);redraw(id);toast("已加入改價");};};
+  document.querySelectorAll("[data-pcell]").forEach(c=>wire(c,c.dataset.pcell));
+  document.querySelectorAll("[data-now]").forEach(x=>x.onchange=()=>{const id=x.dataset.now,m=setNow(id,Number(x.value)||0);save();refreshHeader();if(m)toast(m);setTimeout(()=>{const c=document.querySelector(`[data-pcell="${id}"]`);if(!c)return;const on=c.contains(document.activeElement);redraw(id);if(on)c.querySelector("summary").focus({preventScroll:true});},0);});
+}
 function dropItem(id){const it=data.items.find(i=>i.id===id);if(!it)return;data.gone.push(normItem(it.name));if(data.drops.some(d=>d.itemId===id))it.hid=1;else{data.items=data.items.filter(i=>i!==it);delete data.prices[id];delete data.priceRules[id];}}
 function mLoot(){
   const cid=modal.c,es=entriesFor(cid),e=es.find(x=>x.id===modal.boss)||es[0];if(e)modal.boss=e.id;
@@ -787,6 +794,7 @@ function dropDetail(id){
     <div class="ddl"><table><thead><tr>${th("date","日期")}<th>週次</th>${th("who","誰掉的")}${th("boss","哪隻王")}${th("val","當時價值",' class="num"')}</tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.date)}</td><td>第 ${weekIndex(d.date)} 周</td><td>${esc(charName(d.characterId))}</td><td>${d.boss?esc(d.boss):`<span style="color:var(--ink-dim)">沒記</span>`}</td><td class="num">${valCell(d)}</td></tr>`).join("")}</tbody></table></div></div></td></tr>`;
 }
 function bindBoss(){
+  bindPrice();
   document.querySelectorAll("[data-psrc]").forEach(x=>x.ontoggle=()=>{srcOpen[x.dataset.psrc]=x.open;});
   document.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>{const d=data.drops.find(x=>x.id===b.dataset.src);d.src=b.dataset.to;save();render();toast(d.src==="box"?"已改成開箱":"已改成王直接掉");});
   document.querySelectorAll("[data-unhide]").forEach(b=>b.onclick=()=>{const c=data.characters.find(x=>x.id===b.dataset.unhide);restoreChara(c);save();render();toast("已復原 "+c.name);});
