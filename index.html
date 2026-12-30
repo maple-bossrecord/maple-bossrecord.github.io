@@ -205,6 +205,9 @@
 
   .boxbtn{grid-auto-flow:column;gap:6px;padding:4px 10px !important;font-size:13.5px;color:var(--ink);} .modal .lchip.boxbtn{gap:6px;} .boxbtn.on{border-color:var(--act) !important;}
   .boxin{margin:10px 0 4px;padding:10px 12px 12px;border:2px solid var(--act);border-radius:12px;} .boxin h3{margin:0 0 8px !important;} .boxin .pickgrp{margin-top:0;}
+
+  .askm{z-index:120;} .askm .modal{max-width:420px;margin:auto;} .askm p{margin:10px 0 0;line-height:1.6;color:var(--ink-dim);} .askm input{margin-top:14px;width:100%;font-size:16px;} .askm .askerr{color:var(--red);min-height:1.4em;margin-top:6px;font-size:13.5px;}
+  .askbtn{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;} .askbtn .sbtn{padding:10px 18px;font-size:15px;}
 </style>
 </head>
 <body>
@@ -389,7 +392,7 @@ function bind(){
   const dc=$("#detailChar");if(dc)dc.onchange=()=>{statsChar=dc.value;render();};
   const aC=$("#addChar");if(aC){const go=()=>{const n=$("#newChar").value.trim();if(!n)return;addChara(n);save();render();toast("已新增角色");};aC.onclick=go;$("#newChar").onkeydown=e=>{if(e.key==="Enter")go();};}
   const aI=$("#addItem");if(aI){const go=()=>{const n=$("#newItem").value.trim();if(!n)return;ensureItem(n);save();render();toast("已新增物品");};aI.onclick=go;$("#newItem").onkeydown=e=>{if(e.key==="Enter")go();};}
-  document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const[k,id]=b.dataset.rm.split(":");if(k==="char"){if(!dropChara(id))return;}else{dropItem(id);}save();render();toast("已刪除");});
+  document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const[k,id]=b.dataset.rm.split(":");if(k==="char"){dropChara(id,()=>{save();render();toast("已刪除角色");});return;}else{dropItem(id);}save();render();toast("已刪除");});
   const sa=$("#saveAnchor");if(sa)sa.onclick=()=>{data.anchor=$("#anchor").value;save();render();toast("已更新起算日");};
   document.querySelectorAll("[data-price]").forEach(inp=>inp.onchange=()=>{data.prices[inp.dataset.price]=Number(inp.value)||0;save();refreshHeader();toast("價錢已更新");});
   document.querySelectorAll("[data-addrule]").forEach(b=>b.onclick=()=>{
@@ -412,13 +415,13 @@ function bind(){
   const ib=$("#impJsonBtn");if(ib)ib.onclick=()=>$("#impJson").click();
   const ij=$("#impJson");if(ij)ij.onchange=doImportJson;
   const ex=$("#expXlsx");if(ex)ex.onclick=doExportXlsx;
-  const wp=$("#wipe");if(wp)wp.onclick=()=>{if(confirm("確定清空全部資料嗎？無法復原，建議先備份。")){data=blank();save();render();toast("已清空");}};
+  const wp=$("#wipe");if(wp)wp.onclick=()=>{ask({title:"清空全部資料？",msg:"角色、通關、掉寶紀錄都會刪掉，無法復原。建議先匯出 JSON 備份。",ok:"全部清空",danger:true,onOk:()=>{data=blank();save();render();toast("已清空");}});};
 }
 
 function download(fn,blob){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},0);}
 const stamp=()=>today().replace(/-/g,"");
 function doExportJson(){download("掉寶帳本備份_"+stamp()+".json",new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));toast("已匯出 JSON");}
-function doImportJson(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);const next=Object.assign(blank(),{characters:Array.isArray(o.characters)?o.characters:[],items:Array.isArray(o.items)?o.items:[],prices:o.prices&&typeof o.prices==="object"?o.prices:{},priceRules:o.priceRules&&typeof o.priceRules==="object"?o.priceRules:{},drops:Array.isArray(o.drops)?o.drops:[],anchor:typeof o.anchor==="string"?o.anchor:"",bossPlan:o.bossPlan&&typeof o.bossPlan==="object"?o.bossPlan:{},bossLog:Array.isArray(o.bossLog)?o.bossLog:[],crystalPrices:o.crystalPrices&&typeof o.crystalPrices==="object"?o.crystalPrices:{},crystalCap:Number(o.crystalCap)||0,crystalVer:Number(o.crystalVer)||0,itemVer:Number(o.itemVer)||0,gone:Array.isArray(o.gone)?o.gone:[]});if(!confirm("匯入會覆蓋目前資料，確定？")){e.target.value="";return;}data=next;migrate();save();render();toast("已還原備份 ✔");}catch(err){toast("檔案格式不符，讀不進來。",true);}e.target.value="";};r.readAsText(f);}
+function doImportJson(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);const next=Object.assign(blank(),{characters:Array.isArray(o.characters)?o.characters:[],items:Array.isArray(o.items)?o.items:[],prices:o.prices&&typeof o.prices==="object"?o.prices:{},priceRules:o.priceRules&&typeof o.priceRules==="object"?o.priceRules:{},drops:Array.isArray(o.drops)?o.drops:[],anchor:typeof o.anchor==="string"?o.anchor:"",bossPlan:o.bossPlan&&typeof o.bossPlan==="object"?o.bossPlan:{},bossLog:Array.isArray(o.bossLog)?o.bossLog:[],crystalPrices:o.crystalPrices&&typeof o.crystalPrices==="object"?o.crystalPrices:{},crystalCap:Number(o.crystalCap)||0,crystalVer:Number(o.crystalVer)||0,itemVer:Number(o.itemVer)||0,gone:Array.isArray(o.gone)?o.gone:[]});const put=()=>{data=next;migrate();save();render();toast("已還原備份 ✔");};if(data.drops.length||data.bossLog.length||data.characters.length)ask({title:"匯入備份？",msg:`會用備份蓋掉目前的資料，不會合併。備份裡有 ${next.characters.length} 位角色、${next.drops.length} 筆掉寶、${next.bossLog.length} 次通關。`,ok:"匯入",danger:true,onOk:put});else put();}catch(err){toast("檔案格式不符，讀不進來。",true);}e.target.value="";};r.readAsText(f);}
 function doExportXlsx(){
   const detail=[["日期","週次","物品","角色","當日價","王"]];
   [...yDrops()].sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>detail.push([d.date,"第"+weekIndex(d.date)+"周",itemName(d.itemId),charName(d.characterId),valueOf(d),d.boss||""]));
@@ -584,12 +587,23 @@ function addLog(cid,e){data.bossLog.push({id:uid(),entryId:e.id.split("#")[0],ch
 function monthDate(cid,k){const m=monthRef(cid,k);let d=recDate();while(d.slice(0,7)>m)d=addDays(d,-1);return d;}
 function toggleBoss(cid,eid){
   const e=entriesFor(cid).find(x=>x.id===eid);if(!e)return;const l=logFor(e);
-  if(l){if(!inWeek(l.date,viewWeek)&&!confirm(`這隻每月王是 ${l.date} 打的，取消會刪掉那天的紀錄，確定？`))return;data.bossLog=data.bossLog.filter(x=>x!==l);}
-  else addLog(cid,e);
-  save();render();
+  const del=()=>{data.bossLog=data.bossLog.filter(x=>x!==l);save();render();};
+  if(l){if(inWeek(l.date,viewWeek))del();else ask({title:"取消這次通關？",msg:`這隻每月王是 ${l.date} 打的，取消會刪掉那天的紀錄。`,ok:"取消通關",danger:true,onOk:del});return;}
+  addLog(cid,e);save();render();
 }
 
 /* ---------- 週王：彈出視窗 ---------- */
+/* 頁面內的確認／輸入視窗。不用瀏覽器內建的 confirm/prompt：App 內建瀏覽器會擋掉，按了沒反應 */
+let askEsc=null;
+function ask({title,msg="",ok="確定",danger=false,input=null,onOk,onCancel}){
+  const back=document.activeElement,el=document.createElement("div");el.className="mask askm";
+  el.innerHTML=`<div class="modal" role="${input===null?"alertdialog":"dialog"}" aria-modal="true" aria-label="${esc(title)}"><form><h2>${esc(title)}</h2>${msg?`<p>${esc(msg)}</p>`:""}${input===null?"":`<input type="text" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="${esc(input)}" aria-label="${esc(title)}"><p class="askerr" role="alert"></p>`}<div class="askbtn"><button type="button" class="sbtn" data-no>取消</button><button type="submit" class="sbtn ${danger?"danger":"gold"}" data-ok>${esc(ok)}</button></div></form></div>`;
+  const inp=el.querySelector("input"),done=()=>{askEsc=null;el.remove();if(back&&back.isConnected)back.focus({preventScroll:true});},no=()=>{done();if(onCancel)onCancel();};
+  el.addEventListener("click",ev=>{ev.stopPropagation();if(ev.target===el||ev.target.closest("[data-no]"))no();});
+  el.addEventListener("change",ev=>ev.stopPropagation());
+  el.querySelector("form").onsubmit=ev=>{ev.preventDefault();ev.stopPropagation();if(inp){const v=inp.value.trim(),err=v?(onOk.check?onOk.check(v):""):"請先填名字";if(err){el.querySelector(".askerr").textContent=err;inp.focus();return;}done();onOk(v);}else{done();onOk();}};
+  askEsc=no;document.body.appendChild(el);(inp||el.querySelector("[data-no]")).focus();
+}
 function openModal(m){modal=m;drawModal();}
 function closeModal(){modal=null;$("#modal").innerHTML="";}
 function drawModal(){
@@ -667,10 +681,10 @@ function ensureItem(name){name=realName(name);data.gone=data.gone.filter(x=>x!==
 const actChars=()=>data.characters.filter(c=>!c.hid);
 const recCount=id=>[data.drops.filter(d=>d.characterId===id).length,data.bossLog.filter(l=>l.charId===id).length];
 const statChars=()=>data.characters.filter(c=>!c.hid||yDrops().some(d=>d.characterId===c.id)||yLogs().some(l=>l.charId===c.id));
-function dropChara(id){const c=data.characters.find(x=>x.id===id);if(!c)return false;const[a,b]=recCount(id);
-  if(!confirm(`刪除角色「${c.name}」？`+(a||b?`\n\n他的 ${a} 筆掉寶、${b} 次通關紀錄都會保留，總價值不變，統計裡還看得到。之後可以到「角色物品」復原。`:"\n\n他還沒有任何紀錄。")))return false;
-  if(a||b){c.hid=1;if(data.bossPlan[id])c.plan=data.bossPlan[id];}else data.characters=data.characters.filter(x=>x!==c);
-  delete data.bossPlan[id];return true;}
+function dropChara(id,after){const c=data.characters.find(x=>x.id===id);if(!c)return;const[a,b]=recCount(id);
+  ask({title:`刪除角色「${c.name}」？`,msg:a||b?`他的 ${a} 筆掉寶、${b} 次通關紀錄都會保留，總價值不變，統計裡還看得到。之後可以到「角色物品」復原。`:"他還沒有任何紀錄。",ok:"刪除角色",danger:true,onOk:()=>{
+    if(a||b){c.hid=1;if(data.bossPlan[id])c.plan=data.bossPlan[id];}else data.characters=data.characters.filter(x=>x!==c);
+    delete data.bossPlan[id];after();}});}
 function restoreChara(c){delete c.hid;if(c.plan){data.bossPlan[c.id]=c.plan;delete c.plan;}}
 /* 新增同名的已刪角色＝復原，紀錄會接回來 */
 function addChara(n){const old=data.characters.find(c=>c.hid&&c.name===n);if(old){restoreChara(old);return old.id;}const id=uid();data.characters.push({id,name:n});return id;}
@@ -775,11 +789,11 @@ function bindBoss(){
   document.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{const i=b.dataset.tog.indexOf(":");toggleBoss(b.dataset.tog.slice(0,i),b.dataset.tog.slice(i+1));});
   document.querySelectorAll("[data-wk]").forEach(b=>b.onclick=()=>{const n=Number(b.dataset.wk),cur=weekStart(today());viewWeek=n?addDays(viewWeek,n):cur;if(viewWeek>cur)viewWeek=cur;render();});
   document.querySelectorAll("[data-bact]").forEach(b=>b.onclick=()=>{const a=b.dataset.bact,c=b.dataset.c;
-    if(a==="addchar"){const n=(prompt("角色名稱")||"").trim();if(!n)return;const id=addChara(n);save();render();openModal({type:"plan",c:id});}
+    if(a==="addchar"){const add=n=>{const id=addChara(n);save();render();openModal({type:"plan",c:id});};add.check=n=>actChars().some(x=>x.name===n)?"已經有這個角色了":"";ask({title:"新增角色",msg:"填角色名稱，下一步選每週要打的王。",input:"例如：主教",ok:"下一步",onOk:add});}
     else if(a==="all"){const es=weekly(entriesFor(c)),todo=es.filter(e=>!logFor(e));
       if(todo.length)todo.forEach(e=>addLog(c,e));else{const del=new Set(es.map(logFor));data.bossLog=data.bossLog.filter(l=>!del.has(l));}
       save();render();}
-    else if(a==="reset"){const n=logsIn(viewWeek).filter(l=>l.t!=="m").length;if(!n){toast("這週沒有通關紀錄");return;}if(confirm(`清除 ${md(viewWeek)}–${md(addDays(viewWeek,6))} 的 ${n} 筆每週王通關紀錄？黑魔法師（每月）和掉寶紀錄不會動。`)){data.bossLog=data.bossLog.filter(l=>l.t==="m"||!inWeek(l.date,viewWeek));save();render();toast("已清除");}}
+    else if(a==="reset"){const n=logsIn(viewWeek).filter(l=>l.t!=="m").length;if(!n){toast("這週沒有通關紀錄");return;}ask({title:"重置本週？",msg:`會清除 ${md(viewWeek)}–${md(addDays(viewWeek,6))} 的 ${n} 筆每週王通關紀錄。黑魔法師（每月）和掉寶紀錄不會動。`,ok:"清除",danger:true,onOk:()=>{data.bossLog=data.bossLog.filter(l=>l.t==="m"||!inWeek(l.date,viewWeek));save();render();toast("已清除");}});}
     else{let boss=b.dataset.e||"";if(a==="loot"&&!boss){const es=entriesFor(c);boss=((es.find(logFor)||es[0]||{}).id)||"";}openModal({type:a,c,date:recDate(),boss});}});
 }
 document.addEventListener("click",ev=>{
@@ -792,7 +806,7 @@ document.addEventListener("click",ev=>{
   else if(v=q("data-loot")){const it=ensureItem(v),viaBox=!!q("data-frombox");
     const e=entriesFor(modal.c).find(x=>x.id===modal.boss),r={id:uid(),itemId:it.id,characterId:modal.c,date:modal.date};if(e){const x=logFor(e)||e;r.boss=bossLabel(x);r.bk=x.k;r.bh=x.h;r.be=e.id;}if(viaBox)r.src="box";else if(!e&&isPitch(v))r.src="boss";modal.box=false;data.drops.push(r);toast("已登記 "+v+" ✔");}
   else if(v=q("data-pick")){modal.boss=v;modal.box=false;drawModal();return;}
-  else if(q("data-delchar")){if(!dropChara(modal.c))return;closeModal();save();render();toast("已刪除角色，紀錄都還在");return;}
+  else if(q("data-delchar")){dropChara(modal.c,()=>{closeModal();save();render();toast("已刪除角色，紀錄都還在");});return;}
   else if(q("data-more")){modal.more=!modal.more;drawModal();return;}
   else if(v=q("data-unloot"))data.drops=data.drops.filter(d=>d.id!==v);
   else if(v=q("data-goto")){viewWeek=v;closeModal();render();return;}
@@ -802,7 +816,7 @@ document.addEventListener("click",ev=>{
 document.addEventListener("change",ev=>{
   if(!modal)return;const t=ev.target;
   if(t.id==="mName"){const n=t.value.trim(),c=data.characters.find(x=>x.id===modal.c);if(n&&c)c.name=n;}
-  else if(t.id==="mCopy"){if(!t.value)return;const now=data.bossPlan[modal.c]||[];if(now.length&&!confirm("會取代這隻角色目前的清單，確定？")){t.value="";return;}data.bossPlan[modal.c]=data.bossPlan[t.value].map(e=>({...e,id:uid()}));}
+  else if(t.id==="mCopy"){if(!t.value)return;const now=data.bossPlan[modal.c]||[];const from=t.value,cp=()=>{data.bossPlan[modal.c]=data.bossPlan[from].map(e=>({...e,id:uid()}));};if(now.length){t.value="";ask({title:"取代目前的清單？",msg:"這隻角色現在選好的王會換成複製過來的。",ok:"取代",onOk:()=>{cp();save();render();drawModal();}});return;}cp();}
   else if(t.dataset.party){const e=data.bossPlan[modal.c].find(x=>x.id===t.dataset.party);e.party=Number(t.value);const l=logFor({...e,charId:modal.c});if(l&&inWeek(l.date,viewWeek))l.party=e.party;}
   else if(t.id==="mDate"){if(t.value&&inWeek(t.value,viewWeek))modal.date=t.value;else toast("日期要在這一週內",true);}
   else if(t.id==="mCap")data.crystalCap=Math.max(0,Math.floor(Number(t.value)||0));
@@ -810,7 +824,7 @@ document.addEventListener("change",ev=>{
   else return;
   save();render();drawModal();
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal)closeModal();});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(askEsc)askEsc();else if(modal)closeModal();});
 /* 頁面一直開著也會在週四 00:00 換週 */
 let lastMonth=today().slice(0,7);
 function tick(){const ny=yearOf(today());if(ny!==curYear){if(selYear===curYear)selYear=ny;curYear=ny;if(!modal)render();}const w=weekStart(today()),m=today().slice(0,7);if(m!==lastMonth){lastMonth=m;if(w===lastWeek){if(activeTab==="boss")render();return;}}if(w===lastWeek)return;if(viewWeek===lastWeek)viewWeek=w;lastWeek=w;if(modal)closeModal();render();toast("新的一週，週王進度已重置");}
