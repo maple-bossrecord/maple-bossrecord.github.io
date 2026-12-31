@@ -253,7 +253,7 @@
 const BOX_ANCHOR = "2026-04-08";
 const BOX_ITEMS = ["指揮官力量耳環","附有魔力的眼罩","受詛咒的魔導書","口紅控制器標誌","夢幻的腰帶","苦痛的根源","巨大的恐怖"];
 const KEY="lootledger_v1"; let storageOK=true;
-const blank=()=>({characters:[],items:[],prices:{},priceRules:{},drops:[],anchor:"",bossPlan:{},bossLog:[],crystalPrices:{},gone:[],crystalCap:12,cur:"twd",alt:{prices:{},priceRules:{}},rate:0});
+const blank=()=>({characters:[],items:[],prices:{},priceRules:{},drops:[],anchor:"",bossPlan:{},bossLog:[],crystalPrices:{},gone:[],crystalCap:12,cur:"twd",alt:{prices:{},priceRules:{}},rateW:0});
 const SEED = {"characters": [], "items": [{"id": "i1", "name": "生命研磨石"}, {"id": "i2", "name": "米特拉的憤怒"}, {"id": "i3", "name": "信念的研磨石"}, {"id": "i4", "name": "口紅控制器標誌"}, {"id": "i5", "name": "上4防具箱"}, {"id": "i6", "name": "鐵鎚(臉飾"}, {"id": "i7", "name": "死亡之誓"}, {"id": "i8", "name": "黑心"}, {"id": "i9", "name": "規範4"}, {"id": "i10", "name": "永續4"}, {"id": "i11", "name": "下3防具箱"}, {"id": "i12", "name": "附有魔力的眼罩"}, {"id": "i13", "name": "全面控制核心"}, {"id": "i14", "name": "指揮官力量耳環"}, {"id": "i15", "name": "苦痛的根源"}, {"id": "i16", "name": "創世的胸章"}, {"id": "i17", "name": "巨大的恐怖"}, {"id": "i18", "name": "受詛咒的魔導書"}, {"id": "i19", "name": "夢幻的腰帶"}], "prices": {"i1": 180, "i2": 30, "i3": 650, "i4": 35, "i5": 20, "i6": 1000, "i7": 5000, "i8": 30, "i9": 200, "i10": 200, "i11": 80, "i12": 150, "i13": 3500, "i14": 1, "i15": 150, "i16": 2100, "i17": 150, "i18": 450, "i19": 1}, "priceRules": {"i3": [{"from": "2026-07-13", "price": 550}]}, "drops": [], "anchor": ""};
 let data=blank();
 function load(){
@@ -402,7 +402,7 @@ function bind(){
 function download(fn,blob){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},0);}
 const stamp=()=>today().replace(/-/g,"");
 function doExportJson(){download("掉寶帳本備份_"+stamp()+".json",new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));toast("已匯出 JSON");}
-function doImportJson(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);const next=Object.assign(blank(),{characters:Array.isArray(o.characters)?o.characters:[],items:Array.isArray(o.items)?o.items:[],prices:o.prices&&typeof o.prices==="object"?o.prices:{},priceRules:o.priceRules&&typeof o.priceRules==="object"?o.priceRules:{},cur:o.cur==="meso"?"meso":"twd",alt:o.alt&&typeof o.alt==="object"?o.alt:{},rate:Number(o.rate)||0,drops:Array.isArray(o.drops)?o.drops:[],anchor:typeof o.anchor==="string"?o.anchor:"",bossPlan:o.bossPlan&&typeof o.bossPlan==="object"?o.bossPlan:{},bossLog:Array.isArray(o.bossLog)?o.bossLog:[],crystalPrices:o.crystalPrices&&typeof o.crystalPrices==="object"?o.crystalPrices:{},crystalCap:Number(o.crystalCap)||0,crystalVer:Number(o.crystalVer)||0,itemVer:Number(o.itemVer)||0,gone:Array.isArray(o.gone)?o.gone:[]});const put=()=>{data=next;migrate();save();render();toast("已還原備份 ✔");};if(data.drops.length||data.bossLog.length||data.characters.length)ask({title:"匯入備份？",msg:`會用備份蓋掉目前的資料，不會合併。備份裡有 ${next.characters.length} 位角色、${next.drops.length} 筆掉寶、${next.bossLog.length} 次通關。`,ok:"匯入",danger:true,onOk:put});else put();}catch(err){toast("檔案格式不符，讀不進來。",true);}e.target.value="";};r.readAsText(f);}
+function doImportJson(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);const next=Object.assign(blank(),{characters:Array.isArray(o.characters)?o.characters:[],items:Array.isArray(o.items)?o.items:[],prices:o.prices&&typeof o.prices==="object"?o.prices:{},priceRules:o.priceRules&&typeof o.priceRules==="object"?o.priceRules:{},cur:o.cur==="meso"?"meso":"twd",alt:o.alt&&typeof o.alt==="object"?o.alt:{},rateW:Number(o.rateW)||0,...(o.rate?{rate:Number(o.rate)||0}:{}),drops:Array.isArray(o.drops)?o.drops:[],anchor:typeof o.anchor==="string"?o.anchor:"",bossPlan:o.bossPlan&&typeof o.bossPlan==="object"?o.bossPlan:{},bossLog:Array.isArray(o.bossLog)?o.bossLog:[],crystalPrices:o.crystalPrices&&typeof o.crystalPrices==="object"?o.crystalPrices:{},crystalCap:Number(o.crystalCap)||0,crystalVer:Number(o.crystalVer)||0,itemVer:Number(o.itemVer)||0,gone:Array.isArray(o.gone)?o.gone:[]});const put=()=>{data=next;migrate();save();render();toast("已還原備份 ✔");};if(data.drops.length||data.bossLog.length||data.characters.length)ask({title:"匯入備份？",msg:`會用備份蓋掉目前的資料，不會合併。備份裡有 ${next.characters.length} 位角色、${next.drops.length} 筆掉寶、${next.bossLog.length} 次通關。`,ok:"匯入",danger:true,onOk:put});else put();}catch(err){toast("檔案格式不符，讀不進來。",true);}e.target.value="";};r.readAsText(f);}
 function doExportXlsx(){
   const detail=[["日期","週次","物品","角色","整件價（"+curName()+"）","人數","分到的價值（"+curName()+"）","王"]];
   [...yDrops()].sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>detail.push([d.date,"第"+weekIndex(d.date)+"周",itemName(d.itemId),charName(d.characterId),priceAt(d.itemId,d.date),dparty(d),Math.round(valueOf(d)*100)/100,d.boss||""]));
@@ -466,7 +466,7 @@ function mergeAlias(){data.items.filter(i=>ALIAS[i.name]).forEach(o=>{
     if(!o.hid)delete t.hid;data.items=data.items.filter(i=>i!==o);delete data.prices[o.id];delete data.priceRules[o.id];}
   data.gone=data.gone.filter(x=>x!==normItem(to));});}
 function migrate(){
-  data.gone=data.gone||[];data.priceRules=data.priceRules||{};data.cur=data.cur==="meso"?"meso":"twd";data.alt=data.alt||{};data.alt.prices=data.alt.prices||{};data.alt.priceRules=data.alt.priceRules||{};mergeAlias();
+  data.gone=data.gone||[];data.priceRules=data.priceRules||{};data.cur=data.cur==="meso"?"meso":"twd";data.rateW=Number(data.rateW)||(data.rate>0?Math.round(1e6/data.rate)/100:0);delete data.rate;data.alt=data.alt||{};data.alt.prices=data.alt.prices||{};data.alt.priceRules=data.alt.priceRules||{};mergeAlias();
   [...new Set([...data.drops.map(d=>d.characterId),...data.bossLog.map(l=>l.charId)])].filter(id=>!data.characters.some(c=>c.id===id)).forEach(id=>{const o=(SEED.characters||[]).find(c=>c.id===id);data.characters.push({id,name:o?o.name:"已刪除的角色",hid:1});});
   if(!(data.itemVer>=1)){data.items.filter(i=>i.name==="黑心").forEach(i=>{if(data.drops.some(d=>d.itemId===i.id))i.hid=1;else{data.items=data.items.filter(x=>x!==i);delete data.prices[i.id];}});data.itemVer=1;}
   /* 把每隻王的重點掉落物補進物品清單，價錢 0；只做一次，之後自己刪掉的不會再跑回來 */
@@ -688,8 +688,9 @@ const pOut=n=>isMeso()?Math.round(n/1e4)/1e4:n,pIn=v=>{v=Math.max(0,Number(v)||0
 function switchCur(c){if(c===(data.cur||"twd"))return;const o={prices:data.prices,priceRules:data.priceRules};data.prices=data.alt.prices;data.priceRules=data.alt.priceRules;data.alt=o;data.cur=c;}
 /* 另一套有價錢、這一套還空著的物品 */
 const canFill=()=>shown().filter(i=>!priceOf(i.id)&&!rulesOf(i.id).length&&(Number(data.alt.prices[i.id])||(data.alt.priceRules[i.id]||[]).length));
-function fillByRate(rate){const l=canFill(),cv=isMeso()?n=>Math.round((Number(n)||0)/rate*1e4)*1e4:n=>Math.round((Number(n)||0)/1e8*rate*100)/100;
-  l.forEach(i=>{data.prices[i.id]=cv(data.alt.prices[i.id]);const rs=data.alt.priceRules[i.id]||[];if(rs.length)data.priceRules[i.id]=rs.map(r=>({from:r.from,price:cv(r.price)}));});data.rate=rate;return l.length;}
+/* w：1 元台幣換多少萬楓幣 */
+function fillByRate(w){const l=canFill(),cv=isMeso()?n=>Math.round((Number(n)||0)*w)*1e4:n=>Math.round((Number(n)||0)/1e4/w*100)/100;
+  l.forEach(i=>{data.prices[i.id]=cv(data.alt.prices[i.id]);const rs=data.alt.priceRules[i.id]||[];if(rs.length)data.priceRules[i.id]=rs.map(r=>({from:r.from,price:cv(r.price)}));});data.rateW=w;return l.length;}
 const rulesOf=id=>[...((data.priceRules||{})[id]||[])].sort((a,b)=>a.from.localeCompare(b.from));
 function putRule(id,from,price){const l=((data.priceRules||{})[id]||[]).filter(r=>r.from!==from);l.push({from,price});data.priceRules[id]=l;}
 function setNow(id,v){
@@ -713,7 +714,7 @@ function viewPriceNow(){
   return `<section class="panel"><h2>物品價錢</h2>
     <div class="curbar" role="group" aria-label="計價方式"><span>計價方式</span>${[["twd","台幣"],["meso","楓幣"]].map(([k,n])=>`<button class="sbtn${(data.cur||"twd")===k?" gold":""}" data-cur="${k}" aria-pressed="${(data.cur||"twd")===k}">${n}</button>`).join("")}</div>
     <p class="hint">台幣和楓幣的價錢分開存，切換後整本的掉寶價值都會跟著換，另一套不會不見。${isMeso()?"楓幣用<b>億</b>當單位，例如 3,000 萬填 0.3。":""}</p>
-    ${canFill().length?`<div class="fillbar"><span>有 ${canFill().length} 樣還沒填${curName()}價錢，可以用匯率換算：1 億楓幣 =</span><input type="number" min="0" step="any" id="fRate" value="${data.rate||""}" aria-label="1 億楓幣等於多少台幣"><span>台幣</span><button class="sbtn" id="fGo">換算帶入</button></div>`:""}
+    ${canFill().length?`<div class="fillbar"><span>有 ${canFill().length} 樣還沒填${curName()}價錢，可以用匯率換算：1 元台幣 =</span><input type="number" min="0" step="any" id="fRate" value="${data.rateW||""}" aria-label="1 元台幣等於多少萬楓幣"><span>萬楓幣</span><button class="sbtn" id="fGo">換算帶入</button></div>`:""}
     <p class="hint">直接填<b>現在價錢</b>就好，沒填算 0。改價從今天起算，<b>之前掉的維持當時的價錢</b>。要補過去某天的改價，按「指定日期改價」。</p>
     <table class="ptable"><thead><tr><th>物品</th><th class="num">現在價錢（${isMeso()?"億":"台幣"}）</th><th>改價紀錄</th></tr></thead><tbody>${shown().map(i=>`<tr><td>${picName({itemId:i.id})}</td><td class="num"><input type="number" min="0" step="any" data-now="${i.id}" value="${pOut(priceAt(i.id,today()))||""}" placeholder="0" aria-label="${esc(i.name)} 現在價錢（${isMeso()?"億楓幣":"台幣"}）"></td><td data-pcell="${i.id}">${priceHist(i.id)}</td></tr>`).join("")}</tbody></table></section>`;
 }
@@ -727,7 +728,7 @@ function bindPrice(){
     c.querySelectorAll("[data-hdel]").forEach(x=>x.onclick=()=>{data.priceRules[id]=rulesOf(id).filter(r=>r.from!==x.dataset.hdel);redraw(id);toast("已刪除這次改價");});
     q("[data-hadd]").onclick=()=>{const f=q("[data-hfrom]").value,p=q("[data-hprice]").value;if(!f){toast("請先選日期",true);return;}if(p===""){toast("請填新價錢",true);return;}putRule(id,f,pIn(p));redraw(id);toast("已加入改價");};};
   document.querySelectorAll("[data-cur]").forEach(b=>b.onclick=()=>{const k=b.dataset.cur;if(k===(data.cur||"twd"))return;switchCur(k);save();render();toast("已切換成"+curName()+"計價");const n=document.querySelector(`[data-cur="${k}"]`);if(n)n.focus({preventScroll:true});});
-  const fg=$("#fGo");if(fg)fg.onclick=()=>{const v=Number($("#fRate").value);if(!(v>0)){toast("請先填 1 億楓幣等於多少台幣",true);return;}const n=fillByRate(v);save();render();toast(`已帶入 ${n} 樣的價錢`);};
+  const fg=$("#fGo");if(fg)fg.onclick=()=>{const v=Number($("#fRate").value);if(!(v>0)){toast("請先填 1 元等於多少萬楓幣",true);return;}const n=fillByRate(v);save();render();toast(`已帶入 ${n} 樣的價錢`);};
   document.querySelectorAll("[data-pcell]").forEach(c=>wire(c,c.dataset.pcell));
   document.querySelectorAll("[data-now]").forEach(x=>x.onchange=()=>{const id=x.dataset.now,m=setNow(id,pIn(x.value));save();refreshHeader();if(m)toast(m);setTimeout(()=>{const c=document.querySelector(`[data-pcell="${id}"]`);if(!c)return;const on=c.contains(document.activeElement);redraw(id);if(on)c.querySelector("summary").focus({preventScroll:true});},0);});
 }
