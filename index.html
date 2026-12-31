@@ -908,7 +908,7 @@ let lastMonth=today().slice(0,7);
 function tick(){const ny=yearOf(today());if(ny!==curYear){if(selYear===curYear)selYear=ny;curYear=ny;if(!modal)render();}const w=weekStart(today()),m=today().slice(0,7);if(m!==lastMonth){lastMonth=m;if(w===lastWeek){if(activeTab==="boss")render();return;}}if(w===lastWeek)return;if(viewWeek===lastWeek)viewWeek=w;lastWeek=w;if(modal)closeModal();render();toast("新的一週，週王進度已重置");}
 setInterval(tick,20000);document.addEventListener("visibilitychange",tick);
 /* ===== 外觀：只換畫面，資料共用。選擇存在瀏覽器，不進備份 ===== */
-const UIS=[["maple","楓葉"],["","原本"]];
+const UIS=[["maple","楓葉"],["","深色"]];
 let ui="maple";try{ui=localStorage.getItem("lootledger_ui2")??"maple";}catch(e){}
 function setUI(v){ui=UIS.some(x=>x[0]===v)?v:"";if(ui)document.documentElement.dataset.ui=ui;else delete document.documentElement.dataset.ui;try{localStorage.setItem("lootledger_ui2",ui);}catch(e){}}
 
