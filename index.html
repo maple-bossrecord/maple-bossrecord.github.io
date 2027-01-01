@@ -483,12 +483,17 @@ function migrate(){
   const w=data.items.find(i=>i.name==="飢渴的血色冤魂");if(w&&!data.items.some(i=>i.name==="飢餓的血色冤魂"))w.name="飢餓的血色冤魂";if(!(data.crystalVer>=2))data.bossLog.forEach(l=>{if(l.price===OLD_PRICE[l.k+"|"+l.h])l.price=diffOf(l.k,l.h).p;});
   /* 掉寶依人數平分：之前登記的沒有人數，找同一週同一格的通關紀錄補上；找不到就算單人 */
   data.drops.forEach(d=>{if(d.party||!d.be)return;const id=d.be.split("#")[0],l=data.bossLog.find(l=>l.entryId===id&&l.charId===d.characterId&&weekStart(l.date)===weekStart(d.date));if(l)d.party=Number(l.party)||1;});
+  /* 改價日之後已經打勾、還記著舊預設價的，換成新價；自己填過價的不動 */
+  data.bossLog.forEach(l=>{const id=l.k+"|"+l.h;if(PRICE_FROM[id]&&data.crystalPrices[id]==null&&l.date>=PRICE_FROM[id][0][0]&&l.price===diffOf(l.k,l.h).p)l.price=defPrice(l.k,l.h,l.date);});
   if(!(data.crystalVer>=3)){data.crystalCap=Number(data.crystalCap)||12;data.crystalVer=3;}}
 const DIFFS=["終極","混沌","困難","普通","簡單"];
 const bossOf=k=>BOSSES.find(b=>b.k===k)||{k,n:k,d:[]};
 const diffOf=(k,h)=>bossOf(k).d.find(d=>d.h===h)||{h,t:"w",p:0,drops:[]};
 const bossLabel=e=>e.h+bossOf(e.k).n;
-const crystalPrice=(k,h)=>{const o=data.crystalPrices[k+"|"+h];return o==null?diffOf(k,h).p:Number(o)||0;};
+/* 官方改結晶價：從那天起打的用新價，之前打的維持舊價。[起日, 新價]，由早到晚 */
+const PRICE_FROM={"BlackMage|終極":[["2027-01-01",2400000000]],"BlackMage|困難":[["2027-01-01",600000000]]};
+const defPrice=(k,h,date)=>{let p=diffOf(k,h).p;(PRICE_FROM[k+"|"+h]||[]).forEach(([f,v])=>{if(f<=date)p=v;});return p;};
+const crystalPrice=(k,h,date=today())=>{const o=data.crystalPrices[k+"|"+h];return o==null?defPrice(k,h,date):Number(o)||0;};
 /* 角色可以設成「不算結晶」：照樣打勾、記掉寶，只是結晶收入算 0，改回來就恢復 */
 const noCry=id=>!!(data.characters.find(c=>c.id===id)||{}).noCry;
 const share=l=>l.charId&&noCry(l.charId)?0:Math.floor((Number(l.price)||0)/(Number(l.party)||1));
@@ -576,7 +581,7 @@ function bossCard(c,i,es,dn,logs,drops){
     <div class="body">${groups||`<div class="empty">還沒設定要打的王。<br><button class="sbtn gold" style="margin-top:10px" data-bact="plan" data-c="${c.id}">選擇要打的王</button></div>`}${loot}
     ${es.length||mine.length||dl.length?`<div class="bfoot"><span>${noCry(c.id)?"只算掉寶":`結晶 <b class="gold">${money(crystalSum(mine))}</b>`}</span><span>掉寶 ${dl.length} 件 · 價值 ${val(dl.reduce((s,d)=>s+valueOf(d),0))}</span></div>`:""}</div></article>`;
 }
-function addLog(cid,e){data.bossLog.push({id:uid(),entryId:e.id.split("#")[0],charId:cid,k:e.k,h:e.h,t:diffOf(e.k,e.h).t,party:Number(e.party)||1,price:crystalPrice(e.k,e.h),date:isM(e)?monthDate(cid,e.k):recDate()});}
+function addLog(cid,e){const date=isM(e)?monthDate(cid,e.k):recDate();data.bossLog.push({id:uid(),entryId:e.id.split("#")[0],charId:cid,k:e.k,h:e.h,t:diffOf(e.k,e.h).t,party:Number(e.party)||1,price:crystalPrice(e.k,e.h,date),date});}
 /* 補登跨月的週時，日期留在同一個月內 */
 function monthDate(cid,k){const m=monthRef(cid,k);let d=recDate();while(d.slice(0,7)>m)d=addDays(d,-1);return d;}
 function toggleBoss(cid,eid){
@@ -898,7 +903,7 @@ document.addEventListener("change",ev=>{
   else if(t.dataset.dparty)data.drops.find(x=>x.id===t.dataset.dparty).party=Number(t.value);
   else if(t.id==="mDate"){if(t.value&&inWeek(t.value,viewWeek))modal.date=t.value;else toast("日期要在這一週內",true);}
   else if(t.id==="mCap")data.crystalCap=Math.max(0,Math.floor(Number(t.value)||0));
-  else if(t.dataset.cp){if(t.value==="")delete data.crystalPrices[t.dataset.cp];else data.crystalPrices[t.dataset.cp]=Math.round(Number(t.value)*1e4);const[k,h]=t.dataset.cp.split("|");data.bossLog.forEach(l=>{if(!l.price&&l.k===k&&l.h===h)l.price=crystalPrice(k,h);}); /* 之前沒價錢的補上 */}
+  else if(t.dataset.cp){if(t.value==="")delete data.crystalPrices[t.dataset.cp];else data.crystalPrices[t.dataset.cp]=Math.round(Number(t.value)*1e4);const[k,h]=t.dataset.cp.split("|");data.bossLog.forEach(l=>{if(!l.price&&l.k===k&&l.h===h)l.price=crystalPrice(k,h,l.date);}); /* 之前沒價錢的補上 */}
   else return;
   save();render();drawModal();
 });
