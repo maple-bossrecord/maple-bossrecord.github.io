@@ -511,11 +511,9 @@ const logsIn=ws=>data.bossLog.filter(l=>inWeek(l.date,ws));
 const recDate=()=>viewWeek===weekStart(today())?today():addDays(viewWeek,6);
 /* 每週王看同一週。每月王(黑魔法師)看同一個月、不分難度：第 1 次一般，第 2 次用重置券，最多 MONTH_MAX 次 */
 const MONTH_MAX=2;
-/* 每週可以用票券初始化一次的王：中級票 13 隻＋上級票 2 隻。黑魔法師是每月，用自己的重置券 */
+/* 每週可以用票券初始化一次的王：中級票 13 隻＋上級票 2 隻；終極難度用終極票(史烏、賽蓮、卡洛斯、敵對者、咖凌、瑪麗西亞)。黑魔法師是每月，用自己的重置券 */
 const RESET=new Set(["史烏","戴米安","守護天使綠水靈","露希妲","威爾","戴斯克","頓凱爾","真希拉","受選的賽蓮","監視者卡洛斯","咖凌","最初的敵對者","瑪麗西亞","林波","巴德利斯"]);
 const bossMax=k=>k==="BlackMage"||RESET.has(bossOf(k).n)?2:1;
-/* 終極打完的紀錄不能初始化，所以終極每週最多 1 次（先打別的難度、初始化後再打終極是可以的） */
-const diffMax=(k,h)=>k==="BlackMage"?2:h==="終極"?1:bossMax(k);
 const isM=e=>diffOf(e.k,e.h).t==="m";
 function monthRef(cid,k){const x=viewWeek!==weekStart(today())&&data.bossLog.find(l=>l.t==="m"&&l.k===k&&l.charId===cid&&inWeek(l.date,viewWeek));return (x?x.date:recDate()).slice(0,7);}
 function monthLogs(cid,k){const m=monthRef(cid,k);return data.bossLog.filter(l=>l.t==="m"&&l.k===k&&l.charId===cid&&l.date.slice(0,7)===m).sort((a,b)=>a.date.localeCompare(b.date));}
@@ -628,14 +626,14 @@ function drawModal(){
 const partySel=(v,a)=>`<select ${a} aria-label="隊伍人數">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${n===Number(v)?" selected":""}>${n===1?"單人":n+" 人"}</option>`).join("")}</select>`;
 function mPlan(){
   const cid=modal.c,plan=data.bossPlan[cid]||[],others=actChars().filter(c=>c.id!==cid&&(data.bossPlan[c.id]||[]).length);
-  const over=[...new Set(plan.filter(e=>plan.filter(x=>x.k===e.k).length>bossMax(e.k)||plan.filter(x=>x.k===e.k&&x.h===e.h).length>diffMax(e.k,e.h)).map(e=>plan.filter(x=>x.k===e.k).length>bossMax(e.k)?bossOf(e.k).n:bossLabel(e)))];
+  const over=[...new Set(plan.filter(e=>plan.filter(x=>x.k===e.k).length>bossMax(e.k)).map(e=>bossOf(e.k).n))];
   const sel=plan.map(e=>`<div class="prow">${pic(e.k,e.h)}<span class="g">${esc(bossLabel(e))}<br><small style="color:var(--ink-dim)">${crystalPrice(e.k,e.h)?"每人 "+money(crystalPrice(e.k,e.h)/(e.party||1)):"結晶價未填"}</small></span>${partySel(e.party,`data-party="${e.id}"`)}<button class="icon" data-unplan="${e.id}" aria-label="移除">×</button></div>`).join("");
   const list=BOSSES.filter(b=>!b.x).map(b=>`<div class="prow"><span class="g">${esc(b.n)}${bossMax(b.k)<2?`<small class="pnote">不能重置，最多 1 次</small>`:""}</span><span class="dpills">${b.d.map(d=>{const n=plan.filter(e=>e.k===b.k&&e.h===d.h).length;return `<button class="dpic d-${d.h}${n?" on":""}" data-addplan="${b.k}|${d.h}" aria-label="${d.h}${esc(b.n)}，目前 ${n} 次" title="${d.h}${esc(b.n)}">${pic(b.k,d.h)}${n?`<b>×${n}</b>`:""}</button>`;}).join("")}</span></div>`).join("");
   return ["編輯 · "+charName(cid),`<label class="f">角色名稱</label><input id="mName" value="${esc(charName(cid))}">
     <label class="nocry"><input type="checkbox" id="mNoCry"${noCry(cid)?" checked":""}><span>只算掉寶，不算結晶<small>一樣可以打勾和登記噴寶，但結晶收入不列入。以前的紀錄也會一起改，取消勾選就會恢復。</small></span></label>
     ${others.length?`<div class="prow" style="border:0"><span class="g" style="color:var(--ink-dim)">從其他角色複製清單</span><select id="mCopy"><option value="">選擇角色</option>${others.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>`:""}
     <h3>每週要打的王（${counted(plan).length}${data.crystalCap?` / ${data.crystalCap}`:""}）${data.crystalCap&&counted(plan).length>data.crystalCap?` <small style="color:#ff9d9d;font-weight:400">超過每週上限，結晶只算最貴的 ${data.crystalCap} 顆</small>`:""}</h3><p class="hint">梅琳和黑魔法師不算在內。</p>${over.length?`<p class="overmsg">${over.map(esc).join("、")} 選的次數超過可以重置的次數，點下面的頭像改一下。</p>`:""}${sel||`<p class="hint">還沒選，從下面點頭像加入。</p>`}
-    <h3>點頭像加入</h3><p class="hint">點一下 1 次、再點一下 2 次（第 2 次用重置券）、第三下歸 0。同一隻王不分難度最多 2 次，黑魔法師是每月 2 次。每週王的終極打完不能重置，所以終極最多 1 次。結晶和掉寶都會依右邊選的人數平分。</p>${list}
+    <h3>點頭像加入</h3><p class="hint">點一下 1 次、再點一下 2 次（第 2 次用重置券）、第三下歸 0。同一隻王不分難度最多 2 次，黑魔法師是每月 2 次。結晶和掉寶都會依右邊選的人數平分。</p>${list}
     <div style="margin-top:22px"><button class="sbtn danger" data-delchar="1">刪除這個角色</button></div>`];
 }
 const normItem=s=>s.replace(/[()（）]/g,"").replace("卓越鐵鎚","鐵鎚").replace("臉部裝飾","臉飾").replace("選擇箱","").replace("鐵鎚眼罩","鐵鎚眼飾");
@@ -892,9 +890,9 @@ function bindBoss(){
 document.addEventListener("click",ev=>{
   if(!modal)return;const t=ev.target;if(t.classList.contains("mask")||t.closest("[data-close]")){closeModal();return;}
   const q=s=>{const x=t.closest("#modal ["+s+"]");return x&&x.getAttribute(s);};let v;
-  if(v=q("data-addplan")){/* 點一下 0→1→2→0；不能重置的王和終極是 0→1→0。同一隻王不分難度合計最多 bossMax 次 */
+  if(v=q("data-addplan")){/* 點一下 0→1→2→0；不能重置的王是 0→1→0。同一隻王不分難度合計最多 bossMax 次 */
     const[k,h]=v.split("|");let p=data.bossPlan[modal.c]=data.bossPlan[modal.c]||[];const same=p.filter(e=>e.k===k&&e.h===h),all=p.filter(e=>e.k===k);
-    if(all.length<bossMax(k)&&same.length<diffMax(k,h)){const id=uid();if(all.length&&isM({k,h}))data.drops.forEach(d=>{if(d.be===all[0].id+"#2")d.be=id;});
+    if(all.length<bossMax(k)){const id=uid();if(all.length&&isM({k,h}))data.drops.forEach(d=>{if(d.be===all[0].id+"#2")d.be=id;});
       const at=all.length?p.indexOf(all[all.length-1])+1:p.length;p.splice(at,0,{id,k,h,party:same.length?same[0].party:1});}
     else if(same.length)data.bossPlan[modal.c]=p.filter(e=>!same.includes(e));
     else if(bossMax(k)===1&&all.length===1)all[0].h=h;  /* 只能打一次的，點別的難度就直接換 */
