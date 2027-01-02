@@ -225,6 +225,7 @@
   .fillbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:2px solid var(--line);border-radius:12px;font-size:14px;} .fillbar input{width:90px;text-align:right;}
 
   .fillbar small{flex-basis:100%;color:var(--ink-dim);line-height:1.6;} .fillbar label{display:flex;align-items:center;gap:6px;cursor:pointer;} .fillbar [type=checkbox]{width:18px;height:18px;accent-color:var(--act);}
+  .dpic{touch-action:manipulation;user-select:none;}
 </style>
 </head>
 <body>
@@ -511,11 +512,16 @@ const MONTH_MAX=2;
 const isM=e=>diffOf(e.k,e.h).t==="m";
 function monthRef(cid,k){const x=viewWeek!==weekStart(today())&&data.bossLog.find(l=>l.t==="m"&&l.k===k&&l.charId===cid&&inWeek(l.date,viewWeek));return (x?x.date:recDate()).slice(0,7);}
 function monthLogs(cid,k){const m=monthRef(cid,k);return data.bossLog.filter(l=>l.t==="m"&&l.k===k&&l.charId===cid&&l.date.slice(0,7)===m).sort((a,b)=>a.date.localeCompare(b.date));}
-function logFor(e){return isM(e)?monthLogs(e.charId,e.k)[e.slot||0]:data.bossLog.find(l=>l.entryId===e.id&&inWeek(l.date,viewWeek));}
+/* 每月王清單上可以有 1 或 2 格(難度可不同)。紀錄先對自己的格子，對不到的再依同難度、先後順序補進空格 */
+const monthPlan=(cid,k)=>(data.bossPlan[cid]||[]).filter(e=>e.k===k&&isM(e)).slice(0,MONTH_MAX);
+function monthSlots(cid,k){const es=monthPlan(cid,k),rest=[...monthLogs(cid,k)],out=[],take=(i,f)=>{const j=rest.findIndex(f);if(!out[i]&&j>=0)out[i]=rest.splice(j,1)[0];};
+  es.forEach((e,i)=>take(i,l=>l.entryId===e.id));es.forEach((e,i)=>take(i,l=>l.h===e.h));es.forEach((e,i)=>take(i,()=>true));
+  while(rest.length)out.push(rest.shift());return out;}
+function logFor(e){return isM(e)?monthSlots(e.charId,e.k)[e.slot??Math.max(0,monthPlan(e.charId,e.k).findIndex(x=>x.id===e.id))]:data.bossLog.find(l=>l.entryId===e.id&&inWeek(l.date,viewWeek));}
 function entriesFor(cid){
   const plan=(data.bossPlan[cid]||[]).map(e=>({...e,charId:cid})),seen=new Set(),out=[];
-  /* 每月王：先顯示第 1 次，打完才多出第 2 次 */
-  const addM=e=>{if(seen.has(e.k))return;seen.add(e.k);const n=Math.max(1,Math.min(MONTH_MAX,monthLogs(cid,e.k).length+1));for(let i=0;i<n;i++)out.push({...e,id:e.id+(i?"#"+(i+1):""),slot:i});};
+  /* 每月王：清單選幾次就幾格；多打的(例如改少次數)也要看得到 */
+  const addM=e=>{if(seen.has(e.k))return;seen.add(e.k);const es=monthPlan(cid,e.k).map(x=>({...x,charId:cid})),n=Math.max(1,es.length,monthSlots(cid,e.k).length),last=es[es.length-1]||e;for(let i=0;i<n;i++)out.push(es[i]?{...es[i],slot:i}:{...last,id:last.id+(i?"#"+(i+1):""),slot:i});};
   plan.forEach(e=>isM(e)?addM(e):out.push(e));
   const ids=new Set(plan.map(e=>e.id));
   logsIn(viewWeek).forEach(l=>{if(l.charId!==cid||ids.has(l.entryId))return;const e={id:l.entryId,k:l.k,h:l.h,party:l.party,charId:cid};
@@ -570,7 +576,7 @@ function bossCard(c,i,es,dn,logs,drops){
   const wk=counted(es),fr=es.filter(e=>isFree(e)&&!isM(e)),allW=weekly(es),mon=es.filter(isM),count={},seen={};es.forEach(e=>{const q=e.k+e.h;count[q]=(count[q]||0)+1;});
   const chip=e=>{const l=logFor(e),q=e.k+e.h;seen[q]=(seen[q]||0)+1;const p=l||{price:crystalPrice(e.k,e.h),party:e.party};
       const got=dropsOf(c.id,e,es);
-      return `<div class="bchip${l?" done":e.slot?" extra":""}"><button class="bmain" data-tog="${c.id}:${e.id}" aria-pressed="${!!l}" title="${esc(bossLabel(l||e))}">${pic((l||e).k,(l||e).h)}<span class="t">${esc(bossLabel(l||e))} ${count[q]>1?`<span class="no">#${seen[q]}</span>`:""}<small>${noCry(c.id)?(p.party>1?p.party+"人":"不算結晶"):(p.price?money(share(p)):"結晶價未填")+(p.party>1?` · ${p.party}人`:"")}${isM(e)?(l?` · ${md(l.date)} 已打${e.slot?"（重置券）":""}`:e.slot?" · 用重置券再打一次":" · 本月還沒打"):""}</small></span>${l?`<span class="ck">✓</span>`:""}</button>${l||got.length?`<div class="got">${got.map(dropPic).join("")}<button data-bact="loot" data-c="${c.id}" data-e="${e.id}">＋ 噴寶</button></div>`:""}</div>`;};
+      return `<div class="bchip${l?" done":e.slot?" extra":""}"><button class="bmain" data-tog="${c.id}:${e.id}" aria-pressed="${!!l}" title="${esc(bossLabel(l||e))}">${pic((l||e).k,(l||e).h)}<span class="t">${esc(bossLabel(l||e))} ${count[q]>1?`<span class="no">#${seen[q]}</span>`:""}<small>${noCry(c.id)?(p.party>1?p.party+"人":"不算結晶"):(p.price?money(share(p)):"結晶價未填")+(p.party>1?` · ${p.party}人`:"")}${isM(e)?(l?` · ${md(l.date)} 已打${e.slot?"（重置券）":""}`:e.slot?" · 第 2 次用重置券":" · 本月還沒打"):""}</small></span>${l?`<span class="ck">✓</span>`:""}</button>${l||got.length?`<div class="got">${got.map(dropPic).join("")}<button data-bact="loot" data-c="${c.id}" data-e="${e.id}">＋ 噴寶</button></div>`:""}</div>`;};
   const groups=DIFFS.map(h=>{const g=wk.filter(e=>e.h===h);if(!g.length)return "";
     return `<div class="dgroup d-${h}"><div class="dh">${h} <small>${g.filter(logFor).length}/${g.length}</small></div><div class="bgrid">${g.map(chip).join("")}</div></div>`;}).join("")
     +(fr.length?`<div class="dgroup d-額外"><div class="dh">梅琳 <small>每週 · 不算在 ${Number(data.crystalCap)||12} 隻裡</small></div><div class="bgrid">${fr.map(chip).join("")}</div></div>`:"")
@@ -616,12 +622,12 @@ const partySel=(v,a)=>`<select ${a} aria-label="隊伍人數">${[1,2,3,4,5,6].ma
 function mPlan(){
   const cid=modal.c,plan=data.bossPlan[cid]||[],others=actChars().filter(c=>c.id!==cid&&(data.bossPlan[c.id]||[]).length);
   const sel=plan.map(e=>`<div class="prow">${pic(e.k,e.h)}<span class="g">${esc(bossLabel(e))}<br><small style="color:var(--ink-dim)">${crystalPrice(e.k,e.h)?"每人 "+money(crystalPrice(e.k,e.h)/(e.party||1)):"結晶價未填"}</small></span>${partySel(e.party,`data-party="${e.id}"`)}<button class="icon" data-unplan="${e.id}" aria-label="移除">×</button></div>`).join("");
-  const list=BOSSES.filter(b=>!b.x).map(b=>`<div class="prow"><span class="g">${esc(b.n)}</span><span class="dpills">${b.d.map(d=>{const n=plan.filter(e=>e.k===b.k&&e.h===d.h).length;return `<button class="dpic d-${d.h}${n?" on":""}" data-addplan="${b.k}|${d.h}" aria-label="加入${d.h}${esc(b.n)}" title="${d.h}${esc(b.n)}">${pic(b.k,d.h)}${n?`<b>×${n}</b>`:""}</button>`;}).join("")}</span></div>`).join("");
+  const list=BOSSES.filter(b=>!b.x).map(b=>`<div class="prow"><span class="g">${esc(b.n)}</span><span class="dpills">${b.d.map(d=>{const n=plan.filter(e=>e.k===b.k&&e.h===d.h).length;return `<button class="dpic d-${d.h}${n?" on":""}" data-addplan="${b.k}|${d.h}" aria-label="${d.h}${esc(b.n)}，目前 ${n} 次" title="${d.h}${esc(b.n)}">${pic(b.k,d.h)}${n?`<b>×${n}</b>`:""}</button>`;}).join("")}</span></div>`).join("");
   return ["編輯 · "+charName(cid),`<label class="f">角色名稱</label><input id="mName" value="${esc(charName(cid))}">
     <label class="nocry"><input type="checkbox" id="mNoCry"${noCry(cid)?" checked":""}><span>只算掉寶，不算結晶<small>一樣可以打勾和登記噴寶，但結晶收入不列入。以前的紀錄也會一起改，取消勾選就會恢復。</small></span></label>
     ${others.length?`<div class="prow" style="border:0"><span class="g" style="color:var(--ink-dim)">從其他角色複製清單</span><select id="mCopy"><option value="">選擇角色</option>${others.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>`:""}
     <h3>每週要打的王（${counted(plan).length}${data.crystalCap?` / ${data.crystalCap}`:""}）${data.crystalCap&&counted(plan).length>data.crystalCap?` <small style="color:#ff9d9d;font-weight:400">超過每週上限，結晶只算最貴的 ${data.crystalCap} 顆</small>`:""}</h3><p class="hint">梅琳和黑魔法師不算在內。</p>${sel||`<p class="hint">還沒選，從下面點頭像加入。</p>`}
-    <h3>點頭像加入</h3><p class="hint">同一隻可以點兩次，會分成 #1、#2；黑魔法師選一個難度就好，打完會多出一格給重置券用（每月最多 2 次）。結晶和掉寶都會依右邊選的人數平分。</p>${list}
+    <h3>點頭像加入</h3><p class="hint">點一下 1 次、再點一下 2 次（第 2 次用重置券）、第三下歸 0。同一隻王不分難度最多 2 次，黑魔法師是每月 2 次。結晶和掉寶都會依右邊選的人數平分。</p>${list}
     <div style="margin-top:22px"><button class="sbtn danger" data-delchar="1">刪除這個角色</button></div>`];
 }
 const normItem=s=>s.replace(/[()（）]/g,"").replace("卓越鐵鎚","鐵鎚").replace("臉部裝飾","臉飾").replace("選擇箱","").replace("鐵鎚眼罩","鐵鎚眼飾");
@@ -878,8 +884,12 @@ function bindBoss(){
 document.addEventListener("click",ev=>{
   if(!modal)return;const t=ev.target;if(t.classList.contains("mask")||t.closest("[data-close]")){closeModal();return;}
   const q=s=>{const x=t.closest("#modal ["+s+"]");return x&&x.getAttribute(s);};let v;
-  if(v=q("data-addplan")){const[k,h]=v.split("|");const p=data.bossPlan[modal.c]=data.bossPlan[modal.c]||[],old=isM({k,h})&&p.find(e=>e.k===k);
-    if(old){if(old.h===h){toast("不用加兩次，打完第 1 次就會出現第 2 次");return;}data.bossPlan[modal.c]=p.filter(e=>e.k!==k||e===old);old.h=h;}else p.push({id:uid(),k,h,party:1});}
+  if(v=q("data-addplan")){/* 點一下 0→1→2→0；同一隻王不分難度最多 2 次（一般一次＋重置券一次） */
+    const[k,h]=v.split("|"),p=data.bossPlan[modal.c]=data.bossPlan[modal.c]||[],same=p.filter(e=>e.k===k&&e.h===h),all=p.filter(e=>e.k===k);
+    if(all.length<2){const id=uid();if(all.length&&isM({k,h}))data.drops.forEach(d=>{if(d.be===all[0].id+"#2")d.be=id;});
+      const at=all.length?p.indexOf(all[all.length-1])+1:p.length;p.splice(at,0,{id,k,h,party:same.length?same[0].party:1});}
+    else if(same.length)data.bossPlan[modal.c]=p.filter(e=>!same.includes(e));
+    else{toast(bossOf(k).n+"已經選 2 次了，先把其他難度點掉",true);return;}}
   else if(v=q("data-unplan"))data.bossPlan[modal.c]=data.bossPlan[modal.c].filter(e=>e.id!==v);
   else if(q("data-box")){modal.box=!modal.box;drawModal();const n=document.querySelector("#modal [data-box]");if(n)n.focus({preventScroll:true});return;}
   else if(v=q("data-loot")){const it=ensureItem(v),viaBox=!!q("data-frombox");
